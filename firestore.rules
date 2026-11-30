@@ -7,12 +7,17 @@ service cloud.firestore {
     function isAsisten() {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && profil().role == 'asisten';
+        && profil().role in ['asisten', 'asprak'];
     }
     function isPraktikan() {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && profil().role == 'praktikan';
+    }
+    function isAslab() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && profil().role == 'aslab';
     }
     function isPeserta(kelasId) {
       return signedIn()
@@ -59,7 +64,9 @@ service cloud.firestore {
         && tokenPushValid(request.resource.data)
         && tokenPushWaktuValid(request.resource.data);
 
-      allow update: if isAsisten() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']) && request.resource.data.role in ['praktikan', 'asisten'];
+      allow update: if isAsisten()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role in ['praktikan', 'asisten', 'asprak'];
     }
 
 
@@ -86,12 +93,21 @@ service cloud.firestore {
     }
 
     match /kelas/{kelasId} {
-      allow read: if isAsisten() || (signedIn() && request.auth.uid in resource.data.pesertaUids);
-      allow write: if isAsisten();
+      // Aslab dan asprak dapat membaca seluruh kelas.
+      // Praktikan hanya dapat membaca kelas yang diikutinya.
+      allow read: if isAslab()
+        || isAsisten()
+        || (signedIn() && request.auth.uid in resource.data.pesertaUids);
+
+      // Aslab dan asprak dapat mengelola kelas.
+      allow write: if isAslab() || isAsisten();
 
       match /peserta/{uid} {
-        allow read: if isAsisten() || (signedIn() && request.auth.uid == uid);
-        allow write: if isAsisten();
+        allow read: if isAslab()
+          || isAsisten()
+          || (signedIn() && request.auth.uid == uid);
+
+        allow write: if isAslab() || isAsisten();
       }
     }
 

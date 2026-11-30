@@ -27,22 +27,24 @@ const firebaseConfig = {
 // Inisialisasi Firebase App
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
-// Inisialisasi Firebase Auth dengan persistensi React Native AsyncStorage
-const getReactNativePersistence = (FirebaseAuth as unknown as {
-  getReactNativePersistence?: (storage: typeof AsyncStorage) => FirebaseAuth.Persistence;
-}).getReactNativePersistence;
+
+// Inisialisasi Firebase Auth dengan persistensi AsyncStorage
+const getReactNativePersistence = (
+  FirebaseAuth as unknown as {
+    getReactNativePersistence: (
+      storage: typeof AsyncStorage
+    ) => FirebaseAuth.Persistence;
+  }
+).getReactNativePersistence;
 
 let auth: FirebaseAuth.Auth;
-try {
+
+if (Platform.OS === 'web') {
   auth = FirebaseAuth.getAuth(app);
-} catch {
-  if (Platform.OS !== 'web' && getReactNativePersistence) {
-    auth = FirebaseAuth.initializeAuth(app, {
-      persistence: getReactNativePersistence(AsyncStorage),
-    });
-  } else {
-    auth = FirebaseAuth.getAuth(app);
-  }
+} else {
+  auth = FirebaseAuth.initializeAuth(app, {
+    persistence: getReactNativePersistence(AsyncStorage),
+  });
 }
 
 // Inisialisasi Cloud Firestore
