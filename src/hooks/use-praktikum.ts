@@ -1,10 +1,14 @@
 // Hook listener real-time: state { data, loading, error, retry } yang selalu mengikuti Firestore.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { Kelas, Peserta, Presensi, Profil, Sesi } from '@/data/models';
+import type { Kelas, Peserta, Presensi, Profil, Sesi, TagihanDenda } from '@/data/models';
 import { pesanError } from '@/lib/validasi';
 import {
   subscribeKelasAsisten,
+  subscribeKelasAsprak,
+  subscribeSesiAsprak,
+  subscribeTagihanSaya,
+  subscribeTagihanSesi,
   subscribeKelasSaya,
   subscribePeserta,
   subscribePraktikanTerdaftar,
@@ -20,7 +24,8 @@ import {
 export type Live<T> = { data: T; loading: boolean; error: string | null; retry: () => void };
 
 const KOSONG = { kelas: [] as Kelas[], sesi: [] as Sesi[], peserta: [] as Peserta[],
-  presensi: [] as Presensi[], profil: [] as Profil[], map: {} as Record<string, Presensi> };
+  presensi: [] as Presensi[], profil: [] as Profil[], map: {} as Record<string, Presensi>,
+  tagihan: {} as Record<string, TagihanDenda> };
 
 /**
  * `subscribe` harus stabil (modul-level atau useMemo); null = belum perlu berlangganan.
@@ -119,4 +124,44 @@ export function useSesiDetail(id: string | null) {
 export function useKelasDetail(id: string | null) {
   const sub = useMemo(() => (id ? subscribeKelasById(id) : null), [id]);
   return useLive<Kelas | null>(sub, null);
+}
+
+/**
+ * Asprak (FR-S4-02.1): hanya kelas tempat uid tercantum di asprakUids, beserta sesinya.
+ * Perubahan penugasan oleh Aslab langsung tercermin (real-time).
+ */
+export function useSesiAsprak(uid: string | null) {
+  const subKelas = useMemo(() => (uid ? subscribeKelasAsprak(uid) : null), [uid]);
+  const kelas = useLive(subKelas, KOSONG.kelas);
+  const idsKey = kelas.data.map((k) => k.id).sort().join(',');
+  const subSesi = useMemo(
+    () => (!uid || kelas.loading ? null : subscribeSesiAsprak(idsKey ? idsKey.split(',') : [])),
+    [uid, kelas.loading, idsKey],
+  );
+  const sesi = useLive(subSesi, KOSONG.sesi);
+  return {
+    kelas: kelas.data,
+    sesi: sesi.data,
+    loading: kelas.loading || sesi.loading,
+    error: kelas.error ?? sesi.error,
+    retry: () => {
+      kelas.retry();
+      sesi.retry();
+    },
+  };
+}
+
+/** Tagihan denda satu sesi per uid praktikan (rekap Asprak). */
+export function useTagihanSesi(sesiId: string | null, kelasId: string | null) {
+  const sub = useMemo(
+    () => (sesiId && kelasId ? subscribeTagihanSesi(sesiId, kelasId) : null),
+    [sesiId, kelasId],
+  );
+  return useLive(sub, KOSONG.tagihan);
+}
+
+/** Tagihan denda milik praktikan, per sesiId (riwayat kehadiran). */
+export function useTagihanSaya(uid: string | null) {
+  const sub = useMemo(() => (uid ? subscribeTagihanSaya(uid) : null), [uid]);
+  return useLive(sub, KOSONG.tagihan);
 }

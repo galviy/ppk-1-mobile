@@ -1,4 +1,4 @@
-// Tab "Jadwal & Sesi" (asprak): CRUD jadwal/sesi + buka/tutup, real-time dari Firestore.
+// Tab "Sesi" (asprak): CRUD jadwal/sesi + buka/tutup, real-time dari Firestore.
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -14,9 +14,12 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { PrimaryButton } from '@/components/ui/primary-button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Spacing } from '@/constants/theme';
+import type { Laboratorium } from '@/data/lab-types';
 import type { InputSesi, Sesi } from '@/data/models';
-import { useKelasAsisten, useSesiAsisten } from '@/hooks/use-praktikum';
-import { useLabRefList } from '@/hooks/use-lab-ref';
+import { useAuth } from '@/context/AuthContext';
+import { useSesiAsprak } from '@/hooks/use-praktikum';
+import { formatRupiah, kebijakanDariLab } from '@/lib/keterlambatan';
+import { useLaboratoriumList } from '@/hooks/use-laboratorium';
 import { cekSesi, pesanError } from '@/lib/validasi';
 import { hapusSesi, tambahSesi, ubahSesi } from '@/services/praktikum';
 
@@ -26,14 +29,17 @@ const formKosong = (kelasId = ''): FormState => ({
   kelasId, namaPraktikum: '', tanggal: hariIni(), jamMulai: '13:00', jamSelesai: '15:00', ruang: '', laboratoriumId: '',
 });
 
-export default function AsprakSesiScreen() {
+export default function AsistenSesiScreen() {
   return <ScreenShell>{() => <Isi />}</ScreenShell>;
 }
 
 function Isi() {
-  const kelas = useKelasAsisten();
-  const sesi = useSesiAsisten();
-  const laboratorium = useLabRefList();
+  const { user } = useAuth();
+  // FR-S4-02.1: hanya kelas/sesi tempat uid tercantum di asprakUids (real-time)
+  const asprak = useSesiAsprak(user?.uid ?? null);
+  const kelas = { data: asprak.kelas, loading: asprak.loading, error: asprak.error, retry: asprak.retry };
+  const sesi = { data: asprak.sesi, loading: asprak.loading, error: asprak.error, retry: asprak.retry };
+  const laboratorium = useLaboratoriumList();
   const [form, setForm] = useState<FormState | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -90,7 +96,7 @@ function Isi() {
       <View style={styles.titleRow}>
         <View style={styles.flex}>
           <ThemedText type="subtitle" style={styles.pageTitle}>Jadwal & Sesi</ThemedText>
-          <ThemedText themeColor="textSecondary" style={styles.small}>Tambah, ubah, hapus, buka, dan tutup sesi</ThemedText>
+          <ThemedText themeColor="textSecondary" style={styles.small}>Kelola sesi pada kelas yang menjadi tanggung jawab Anda</ThemedText>
         </View>
         <PrimaryButton
           label="+ Sesi"
@@ -114,7 +120,7 @@ function Isi() {
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             kelas.data.length === 0 ? (
-              <EmptyState title="Belum ada kelas" message="Belum ada kelas yang ditugaskan untuk akun Asprak ini." />
+              <EmptyState title="Belum ada kelas yang ditugaskan" message="Hubungi Aslab untuk penugasan kelas atau laboratorium Anda." />
             ) : (
               <EmptyState title="Belum ada sesi" message="Tekan + Sesi untuk menambahkan jadwal praktikum." />
             )
@@ -123,6 +129,7 @@ function Isi() {
             <KartuSesi
               sesi={item}
               namaKelas={namaKelas[item.kelasId] ?? 'Kelas dihapus'}
+              lab={laboratorium.data.find((l) => l.id === item.laboratoriumId)}
               onEdit={() => bukaForm({ ...item, laboratoriumId: item.laboratoriumId ?? '' })}
               onHapus={() => setHapus(item)}
               onResult={(tipe, teks) => setNotice({ tipe, teks })}
@@ -196,11 +203,16 @@ function Isi() {
 }
 
 function KartuSesi({
-  sesi, namaKelas, onEdit, onHapus, onResult,
+  sesi, namaKelas, lab, onEdit, onHapus, onResult,
 }: {
-  sesi: Sesi; namaKelas: string; onEdit: () => void; onHapus: () => void;
+  sesi: Sesi; namaKelas: string; lab?: Laboratorium; onEdit: () => void; onHapus: () => void;
   onResult: (tipe: 'ok' | 'err', teks: string) => void;
 }) {
+  // snapshot saat sesi dibuka lebih utama; sebelum itu tampilkan pengaturan lab (diatur Aslab)
+  const kebijakan =
+    typeof sesi.gracePeriodMenit === 'number'
+      ? { gracePeriodMenit: sesi.gracePeriodMenit, nominalDenda: sesi.nominalDenda ?? 0 }
+      : kebijakanDariLab(lab ?? {});
   return (
     <Card style={styles.card}>
       <Pressable
@@ -211,6 +223,9 @@ function KartuSesi({
           <ThemedText themeColor="textSecondary" style={styles.small}>{namaKelas} • {sesi.tanggal}</ThemedText>
           <ThemedText themeColor="textSecondary" style={styles.small}>
             {sesi.jamMulai} - {sesi.jamSelesai} WIB{sesi.ruang ? ` • ${sesi.ruang}` : ''}
+          </ThemedText>
+          <ThemedText themeColor="textSecondary" style={styles.small}>
+            Kebijakan (read-only): toleransi {kebijakan.gracePeriodMenit} menit • denda {formatRupiah(kebijakan.nominalDenda)}
           </ThemedText>
         </View>
         <StatusBadge status={sesi.status} />
@@ -246,7 +261,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   smallBtn: { flex: 1, paddingVertical: 9 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: '#F1F5F9' },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: '#F1F5F9' },
   chipActive: { backgroundColor: '#2563EB' },
   chipText: { fontSize: 13, fontWeight: '600', color: '#475569' },
   chipTextActive: { color: '#FFFFFF' },

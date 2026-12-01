@@ -28,14 +28,19 @@ import type {
   Profil,
   Sesi,
   StatusSesi,
+  TagihanDenda,
 } from '@/data/models';
-import { db } from '@/config/firebase';
-import {
-  kirimNotifikasiJadwalBerubah,
-  kirimNotifikasiSesiDibuka,
-} from '@/services/push-sender';
+import { auth, db } from '@/config/firebase';
 import { AppError, DuplikatError, cekKelas, cekPeserta, cekSesi } from '@/lib/validasi';
 import { evaluasiLokasi, koordinatValid, type LokasiInput } from '@/lib/geo';
+import {
+  evaluasiKeterlambatan,
+  idSesiUid,
+  kebijakanDariLab,
+  type StatusKehadiran,
+} from '@/lib/keterlambatan';
+import { kirimNotifikasiTagihanDibuat } from '@/services/notifikasi-tagihan';
+import { kirimNotifikasiJadwalBerubah, kirimNotifikasiSesiDibuka } from '@/services/push-sender';
 
 export type OnData<T> = (data: T) => void;
 export type OnError = (e: unknown) => void;
@@ -53,6 +58,8 @@ const mapKelas = (d: DocumentSnapshot<DocumentData>): Kelas => ({
   nama: d.get('nama') ?? '',
   keterangan: d.get('keterangan') ?? '',
   pesertaUids: d.get('pesertaUids') ?? [],
+  asprakUids: d.get('asprakUids') ?? undefined,
+  laboratoriumId: d.get('laboratoriumId') ?? undefined,
 });
 
 const mapSesi = (d: DocumentSnapshot<DocumentData>): Sesi => ({
@@ -65,6 +72,11 @@ const mapSesi = (d: DocumentSnapshot<DocumentData>): Sesi => ({
   ruang: d.get('ruang') ?? '',
   status: d.get('status') ?? 'belum_dibuka',
   laboratoriumId: d.get('laboratoriumId') ?? undefined,
+  dibukaPada: d.get('dibukaPada', { serverTimestamps: 'estimate' })?.toDate?.() ?? null,
+  ditutupPada: d.get('ditutupPada', { serverTimestamps: 'estimate' })?.toDate?.() ?? null,
+  dibukaOleh: d.get('dibukaOleh') ?? null,
+  gracePeriodMenit: d.get('gracePeriodMenit') ?? undefined,
+  nominalDenda: d.get('nominalDenda') ?? undefined,
 });
 
 const mapPresensi = (d: DocumentSnapshot<DocumentData>): Presensi => ({
@@ -79,6 +91,31 @@ const mapPresensi = (d: DocumentSnapshot<DocumentData>): Presensi => ({
   longitude: d.get('longitude') ?? undefined,
   jarakMeter: d.get('jarakMeter') ?? undefined,
   akurasiMeter: d.get('akurasiMeter') ?? undefined,
+  statusKehadiran: d.get('statusKehadiran') ?? undefined,
+  terlambatMenit: d.get('terlambatMenit') ?? undefined,
+  gracePeriodMenit: d.get('gracePeriodMenit') ?? undefined,
+});
+
+const mapTagihan = (d: DocumentSnapshot<DocumentData>): TagihanDenda => ({
+  id: d.id,
+  uid: d.get('uid') ?? '',
+  nama: d.get('nama') ?? '',
+  nim: d.get('nim') ?? '',
+  sesiId: d.get('sesiId') ?? '',
+  namaPraktikum: d.get('namaPraktikum') ?? '',
+  tanggalSesi: d.get('tanggalSesi') ?? '',
+  laboratoriumId: d.get('laboratoriumId') ?? '',
+  namaLab: d.get('namaLab') ?? '',
+  kelasId: d.get('kelasId') ?? '',
+  presensiUid: d.get('presensiUid') ?? '',
+  waktuPresensi: d.get('waktuPresensi', { serverTimestamps: 'estimate' })?.toDate?.() ?? null,
+  terlambatMenit: d.get('terlambatMenit') ?? 0,
+  nominal: d.get('nominal') ?? 0,
+  statusPembayaran: d.get('statusPembayaran') ?? 'unpaid',
+  lastOrderId: d.get('lastOrderId') ?? null,
+  dibuatPada: d.get('dibuatPada', { serverTimestamps: 'estimate' })?.toDate?.() ?? null,
+  dibayarPada: d.get('dibayarPada', { serverTimestamps: 'estimate' })?.toDate?.() ?? null,
+  updatedAt: d.get('updatedAt', { serverTimestamps: 'estimate' })?.toDate?.() ?? null,
 });
 
 const urutSesi = (a: Sesi, b: Sesi) =>
@@ -199,6 +236,40 @@ export const subscribePresensiSaya =
     return () => unsubs.forEach((u) => u());
   };
 
+// ---------- listener khusus Asprak (SRS-S4-02 / FR-S4-02.1) ----------
+/** Kelas tempat uid tercantum pada asprakUids (penugasan oleh Aslab; real-time). */
+export const subscribeKelasAsprak = (uid: string): Subscribe<Kelas[]> => (ok, err) =>
+  onSnapshot(
+    query(collection(db, 'kelas'), where('asprakUids', 'array-contains', uid)),
+    (s) => ok(s.docs.map(mapKelas).sort(urutNama)),
+    err,
+  );
+
+/** Sesi pada kelas-kelas tanggung jawab Asprak (satu listener per kelas, sesuai Rules). */
+export const subscribeSesiAsprak = (kelasIds: string[]): Subscribe<Sesi[]> => subscribeSesiKelasList(kelasIds);
+
+/**
+ * Tagihan denda satu sesi, dipetakan per uid praktikan (dibaca Asprak/Aslab terkait).
+ * Difilter juga dengan `kelasId` agar aturan baca "uid asprak ada di kelas.asprakUids" dapat dibuktikan
+ * Firestore dari batasan query (Security Rules bukan filter).
+ */
+export const subscribeTagihanSesi =
+  (sesiId: string, kelasId: string): Subscribe<Record<string, TagihanDenda>> =>
+  (ok, err) =>
+  onSnapshot(
+    query(collection(db, 'tagihan'), where('sesiId', '==', sesiId), where('kelasId', '==', kelasId)),
+    (s) => ok(Object.fromEntries(s.docs.map((d) => [d.get('uid') ?? d.id, mapTagihan(d)]))),
+    err,
+  );
+
+/** Tagihan denda milik praktikan yang login, dipetakan per sesiId. */
+export const subscribeTagihanSaya = (uid: string): Subscribe<Record<string, TagihanDenda>> => (ok, err) =>
+  onSnapshot(
+    query(collection(db, 'tagihan'), where('uid', '==', uid)),
+    (s) => ok(Object.fromEntries(s.docs.map((d) => [d.get('sesiId') ?? d.id, mapTagihan(d)]))),
+    err,
+  );
+
 // ---------- CRUD kelas ----------
 export async function tambahKelas(i: { nama: string; keterangan: string }) {
   const msg = cekKelas(i);
@@ -314,32 +385,87 @@ export async function hapusSesi(id: string) {
   await batch.commit();
 }
 
+/**
+ * Buka/tutup sesi (FR-S4-02.3). Saat DIBUKA, dalam satu transaksi disimpan:
+ *   status 'dibuka', dibukaPada (server), dibukaOleh (uid asprak), dan SNAPSHOT kebijakan lab
+ *   (gracePeriodMenit & nominalDenda) agar perubahan kebijakan lab tidak mengubah sesi lampau.
+ * Saat DITUTUP: status 'ditutup' + ditutupPada (server). Transisi hanya belum_dibuka -> dibuka -> ditutup.
+ */
 export async function setStatusSesi(id: string, status: StatusSesi) {
   const sesiRef = doc(db, 'sesi', id);
-  const sebelum = await getDoc(sesiRef);
-  await updateDoc(sesiRef, { status });
+  const uid = auth.currentUser?.uid ?? null;
+  let notifikasi: { kelasId: string; namaPraktikum?: string } | null = null;
 
-  if (status === 'dibuka' && sebelum.get('status') !== 'dibuka') {
-    kirimNotifikasiAman(
-      kirimNotifikasiSesiDibuka({
-        sesiId: id,
-        kelasId: sebelum.get('kelasId') ?? '',
-        namaPraktikum: sebelum.get('namaPraktikum') ?? undefined,
-      }),
-    );
-  }
+  await runTransaction(db, async (tx) => {
+    notifikasi = null; // callback dapat dijalankan ulang oleh Firestore
+    const sesi = await tx.get(sesiRef);
+    if (!sesi.exists()) throw new AppError('Sesi tidak ditemukan.');
+    const sebelum = (sesi.get('status') ?? 'belum_dibuka') as StatusSesi;
+
+    if (status === 'dibuka') {
+      if (sebelum === 'dibuka') return; // idempoten
+      if (sebelum === 'ditutup') throw new AppError('Sesi yang sudah ditutup tidak dapat dibuka kembali.');
+
+      const labId: unknown = sesi.get('laboratoriumId');
+      const labSnap =
+        typeof labId === 'string' && labId ? await tx.get(doc(db, 'laboratorium', labId)) : null;
+      const kebijakan = kebijakanDariLab(labSnap?.exists() ? (labSnap.data() ?? {}) : {});
+
+      tx.update(sesiRef, {
+        status: 'dibuka',
+        dibukaPada: serverTimestamp(),
+        dibukaOleh: uid,
+        gracePeriodMenit: kebijakan.gracePeriodMenit,
+        nominalDenda: kebijakan.nominalDenda,
+      });
+      notifikasi = {
+        kelasId: sesi.get('kelasId') ?? '',
+        namaPraktikum: sesi.get('namaPraktikum') ?? undefined,
+      };
+      return;
+    }
+
+    if (status === 'ditutup') {
+      if (sebelum === 'ditutup') return; // idempoten
+      if (sebelum !== 'dibuka') throw new AppError('Hanya sesi yang sedang dibuka yang dapat ditutup.');
+      tx.update(sesiRef, { status: 'ditutup', ditutupPada: serverTimestamp() });
+      return;
+    }
+
+    throw new AppError('Status sesi tidak valid.');
+  });
+
+  // best-effort: kegagalan push tidak pernah membatalkan operasi utama
+  const n = notifikasi as { kelasId: string; namaPraktikum?: string } | null;
+  if (n) kirimNotifikasiAman(kirimNotifikasiSesiDibuka({ sesiId: id, ...n }));
 }
 
-// ---------- presensi (atomik) ----------
+// ---------- presensi (atomik: lokasi + grace period + tagihan denda) ----------
+export type HasilPresensi = {
+  statusKehadiran: StatusKehadiran;
+  terlambatMenit: number;
+  gracePeriodMenit: number;
+  /** ID tagihan bila terlambat dan nominal > 0; null bila tepat waktu. */
+  tagihanId: string | null;
+  nominalDenda: number;
+};
+
 /**
- * Presensi berbasis lokasi. Validasi otoritatif dilakukan ulang di transaksi Firestore;
- * ID dokumen presensi tetap UID agar satu praktikan hanya dapat presensi sekali per sesi.
+ * Presensi berbasis lokasi + keterlambatan (FR-S4-02.7/02.8). Dalam SATU runTransaction:
+ *  1. sesi 'dibuka', punya lab, dan lokasi dalam radius (divalidasi ulang dari data Firestore);
+ *  2. praktikan belum presensi (ID dokumen = UID);
+ *  3. status keterlambatan dihitung dari sesi.dibukaPada + sesi.gracePeriodMenit;
+ *  4. presensi ditulis lengkap (statusKehadiran, terlambatMenit, gracePeriodMenit);
+ *  5. bila terlambat & nominalDenda > 0, TEPAT SATU tagihan `tagihan/{sesiId}_{uid}` berstatus 'unpaid'
+ *     dibuat pada transaksi yang sama (ID deterministik => tidak pernah ganda).
+ * Izin berstatus 'diterima' dicek di awal (UX); penegakan atomik ada di Security Rules (SRS-S4-04),
+ * karena membaca izin yang belum ada tidak diizinkan Rules milik praktikan dalam transaksi.
  */
 export async function catatPresensi(
   sesiId: string,
   profil: Profil,
   lokasi: LokasiInput,
-) {
+): Promise<HasilPresensi> {
   if (!koordinatValid(lokasi)) throw new AppError('Koordinat lokasi tidak valid.');
   if (lokasi.mocked === true) throw new AppError('Lokasi palsu (mock location) terdeteksi.');
   if (
@@ -351,10 +477,27 @@ export async function catatPresensi(
     throw new AppError('Akurasi GPS harus 100 meter atau lebih baik. Tekan Coba lagi di area terbuka.');
   }
 
+  // Izin yang sudah diterima = tidak hadir dengan izin (excused absence): presensi tidak boleh dibuat.
+  try {
+    const izin = await getDoc(doc(db, 'izin', idSesiUid(sesiId, profil.uid)));
+    if (izin.exists() && izin.get('status') === 'diterima') {
+      throw new AppError('Izin Anda untuk sesi ini sudah disetujui, sehingga presensi tidak diperlukan.');
+    }
+  } catch (e) {
+    if (e instanceof AppError) throw e;
+    const code = (e as { code?: string } | null)?.code ?? '';
+    if (!code.includes('permission-denied')) throw e; // dokumen izin belum ada: Rules menolak baca -> abaikan
+  }
+
   const sesiRef = doc(db, 'sesi', sesiId);
   const presRef = doc(db, 'sesi', sesiId, 'presensi', profil.uid);
+  const tagihanId = idSesiUid(sesiId, profil.uid);
+  const tagihanRef = doc(db, 'tagihan', tagihanId);
+  let hasil!: HasilPresensi;
+  let infoTagihan: { namaPraktikum: string; nominal: number } | null = null;
 
   await runTransaction(db, async (tx) => {
+    infoTagihan = null; // callback dapat dijalankan ulang oleh Firestore
     // Semua pembacaan harus dilakukan sebelum penulisan transaksi.
     const sesiSnap = await tx.get(sesiRef);
     if (!sesiSnap.exists()) throw new AppError('Sesi tidak ditemukan.');
@@ -367,8 +510,7 @@ export async function catatPresensi(
       throw new AppError('Sesi belum ditautkan ke lab, hubungi asisten.');
     }
 
-    const labRef = doc(db, 'laboratorium', laboratoriumId);
-    const labSnap = await tx.get(labRef);
+    const labSnap = await tx.get(doc(db, 'laboratorium', laboratoriumId));
     if (!labSnap.exists()) {
       throw new AppError('Laboratorium sesi sudah tidak tersedia. Hubungi asisten.');
     }
@@ -397,6 +539,19 @@ export async function catatPresensi(
       throw new DuplikatError('Anda sudah presensi pada sesi ini.');
     }
 
+    // ---- grace period: acuan waktu mulai = dibukaPada (snapshot kebijakan di sesi) ----
+    const dibukaPada: Date | null = sesiSnap.get('dibukaPada')?.toDate?.() ?? null;
+    const grace: unknown = sesiSnap.get('gracePeriodMenit');
+    const nominalSesi: unknown = sesiSnap.get('nominalDenda');
+    const punyaKebijakan = dibukaPada !== null && typeof grace === 'number';
+    // Sesi yang dibuka sebelum Sprint 4 tidak punya snapshot: dianggap tepat waktu, tanpa denda.
+    const keterlambatan = punyaKebijakan
+      ? evaluasiKeterlambatan(new Date(), dibukaPada, grace)
+      : { status: 'tepat_waktu' as const, terlambatMenit: 0 };
+    const gracePeriodMenit = punyaKebijakan ? grace : 0;
+    const nominalDenda = typeof nominalSesi === 'number' && nominalSesi > 0 ? Math.round(nominalSesi) : 0;
+    const buatTagihan = keterlambatan.status === 'terlambat' && nominalDenda > 0;
+
     tx.set(presRef, {
       uid: profil.uid,
       nama: profil.nama,
@@ -408,6 +563,57 @@ export async function catatPresensi(
       longitude: lokasi.longitude,
       jarakMeter: evaluasi.jarakMeter,
       akurasiMeter: lokasi.akurasiMeter,
+      statusKehadiran: keterlambatan.status,
+      terlambatMenit: keterlambatan.terlambatMenit,
+      gracePeriodMenit,
     });
+
+    if (buatTagihan) {
+      const namaPraktikum: string = sesiSnap.get('namaPraktikum') ?? '';
+      tx.set(tagihanRef, {
+        id: tagihanId,
+        uid: profil.uid,
+        nama: profil.nama,
+        nim: profil.nim ?? '',
+        sesiId,
+        namaPraktikum,
+        tanggalSesi: sesiSnap.get('tanggal') ?? '',
+        laboratoriumId,
+        namaLab: labSnap.get('nama') ?? '',
+        kelasId: sesiSnap.get('kelasId') ?? '',
+        presensiUid: profil.uid,
+        waktuPresensi: serverTimestamp(),
+        terlambatMenit: keterlambatan.terlambatMenit,
+        nominal: nominalDenda,
+        statusPembayaran: 'unpaid',
+        lastOrderId: null,
+        dibuatPada: serverTimestamp(),
+        dibayarPada: null,
+        updatedAt: serverTimestamp(),
+      });
+      infoTagihan = { namaPraktikum, nominal: nominalDenda };
+    }
+
+    hasil = {
+      statusKehadiran: keterlambatan.status,
+      terlambatMenit: keterlambatan.terlambatMenit,
+      gracePeriodMenit,
+      tagihanId: buatTagihan ? tagihanId : null,
+      nominalDenda: buatTagihan ? nominalDenda : 0,
+    };
   });
+
+  const info = infoTagihan as { namaPraktikum: string; nominal: number } | null;
+  if (info) {
+    kirimNotifikasiAman(
+      kirimNotifikasiTagihanDibuat({
+        tagihanId,
+        uid: profil.uid,
+        sesiId,
+        nominal: info.nominal,
+        namaPraktikum: info.namaPraktikum,
+      }),
+    );
+  }
+  return hasil;
 }

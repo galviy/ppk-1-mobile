@@ -22,6 +22,7 @@ import type {
   StatusIzin,
 } from '@/data/izin-types';
 import type { Profil } from '@/data/models';
+import { isAsprakRole } from '@/data/types';
 import { validateReason } from '@/lib/leave-rules';
 import { AppError, DuplikatError } from '@/lib/validasi';
 import type { Subscribe } from '@/services/praktikum';
@@ -130,6 +131,8 @@ function mapIzin(d: DocumentSnapshot<DocumentData>): Izin {
     diajukanPada: d.get('diajukanPada', { serverTimestamps: 'estimate' })?.toDate?.() ?? null,
     diputuskanOleh: d.get('diputuskanOleh') ?? null,
     diputuskanPada: d.get('diputuskanPada', { serverTimestamps: 'estimate' })?.toDate?.() ?? null,
+    excusedAbsence: d.get('excusedAbsence') === true,
+    bebasDenda: d.get('bebasDenda') === true,
   };
 }
 
@@ -172,6 +175,41 @@ export const subscribeSemuaIzin: Subscribe<Izin[]> = (ok, err) =>
     (s) => ok(s.docs.map(mapIzin).sort(urutIzinAsisten)),
     err,
   );
+
+/**
+ * Izin pada kelas-kelas tanggung jawab Asprak (FR-S4-02.11). Satu listener per kelas dengan filter
+ * kesetaraan `kelasId` agar sesuai Security Rules; hasil digabung dan diurutkan.
+ */
+export const subscribeIzinAsprak =
+  (kelasIds: string[]): Subscribe<Izin[]> =>
+  (ok, err) => {
+    if (kelasIds.length === 0) {
+      queueMicrotask(() => ok([]));
+      return () => {};
+    }
+    const per = new Map<string, Izin[]>();
+    const unsubs = kelasIds.map((id) =>
+      onSnapshot(
+        query(collection(db, IZIN_COLLECTION), where('kelasId', '==', id)),
+        (s) => {
+          per.set(id, s.docs.map(mapIzin));
+          if (per.size === kelasIds.length) ok([...per.values()].flat().sort(urutIzinAsisten));
+        },
+        err,
+      ),
+    );
+    return () => unsubs.forEach((u) => u());
+  };
+
+/** Izin pada satu sesi (rekap Asprak: praktikan tidak hadir dengan izin). */
+export const subscribeIzinSesi =
+  (sesiId: string): Subscribe<Izin[]> =>
+  (ok, err) =>
+    onSnapshot(
+      query(collection(db, IZIN_COLLECTION), where('sesiId', '==', sesiId)),
+      (s) => ok(s.docs.map(mapIzin).sort(urutIzinAsisten)),
+      err,
+    );
 
 /**
  * Detail satu dokumen izin berdasarkan ID (`{sesiId}_{uid}`).
@@ -268,9 +306,12 @@ export async function ajukanIzin(
 }
 
 /**
- * Asisten memeriksa dan memutuskan pengajuan izin (`diterima` atau `ditolak`).
- * Menggunakan transaksi agar dua asisten tidak saling menimpa keputusan.
- * Keputusan hanya dapat diberikan satu kali dari status `'menunggu'`.
+ * Asprak memeriksa dan memutuskan pengajuan izin (`diterima` atau `ditolak`) — FR-S4-02.10/02.11.
+ *  - Hanya Asprak penanggung jawab kelas izin tsb (uid ada di kelas.asprakUids).
+ *  - Keputusan hanya sekali, dari status 'menunggu'.
+ *  - 'diterima' mencatat excusedAbsence & bebasDenda = true. TIDAK PERNAH membuat dokumen hadir di
+ *    sesi/{sesiId}/presensi dan tidak menerbitkan tagihan; bila praktikan sudah terlanjur tercatat
+ *    hadir, persetujuan ditolak agar tidak ada konflik hadir + excused.
  */
 export async function putuskanIzin(
   izinId: string,
@@ -280,8 +321,8 @@ export async function putuskanIzin(
   if (!profilAsisten?.uid) {
     throw new AppError('Sesi pengguna tidak valid. Silakan login kembali.');
   }
-  if (profilAsisten.role !== 'asisten') {
-    throw new AppError('Hanya asisten yang dapat memberikan keputusan izin.');
+  if (!isAsprakRole(profilAsisten.role)) {
+    throw new AppError('Hanya asprak yang dapat memberikan keputusan izin.');
   }
   if (keputusan !== 'diterima' && keputusan !== 'ditolak') {
     throw new AppError('Keputusan izin tidak valid.');
@@ -289,22 +330,43 @@ export async function putuskanIzin(
 
   const izinRef = doc(db, IZIN_COLLECTION, izinId);
   let penerimaUid = '';
+  let namaPraktikum: string | undefined;
 
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(izinRef);
     if (!snap.exists()) {
       throw new AppError('Data pengajuan izin tidak ditemukan.');
     }
-    const statusSaatIni = snap.get('status');
-    if (statusSaatIni !== 'menunggu') {
+    if (snap.get('status') !== 'menunggu') {
       throw new AppError('Pengajuan izin ini sudah diputuskan sebelumnya.');
     }
 
-    penerimaUid = snap.get('uid') ?? '';
+    const kelasId: string = snap.get('kelasId') ?? '';
+    const sesiId: string = snap.get('sesiId') ?? '';
+    const uid: string = snap.get('uid') ?? '';
+
+    const kelasSnap = kelasId ? await tx.get(doc(db, 'kelas', kelasId)) : null;
+    const asprakUids: unknown = kelasSnap?.get('asprakUids');
+    if (!Array.isArray(asprakUids) || !asprakUids.includes(profilAsisten.uid)) {
+      throw new AppError('Anda bukan asprak penanggung jawab kelas ini.');
+    }
+
+    const sesiSnap = sesiId ? await tx.get(doc(db, 'sesi', sesiId)) : null;
+    if (keputusan === 'diterima') {
+      const presSnap = await tx.get(doc(db, 'sesi', sesiId, 'presensi', uid));
+      if (presSnap.exists()) {
+        throw new AppError('Praktikan sudah tercatat hadir pada sesi ini, izin tidak dapat disetujui.');
+      }
+    }
+
+    penerimaUid = uid;
+    namaPraktikum = sesiSnap?.get('namaPraktikum') ?? undefined;
     tx.update(izinRef, {
       status: keputusan,
       diputuskanOleh: profilAsisten.uid,
       diputuskanPada: serverTimestamp(),
+      excusedAbsence: keputusan === 'diterima',
+      bebasDenda: keputusan === 'diterima',
     });
   });
 
@@ -314,6 +376,7 @@ export async function putuskanIzin(
         izinId,
         uid: penerimaUid,
         status: keputusan,
+        namaPraktikum,
       }),
     );
   }
