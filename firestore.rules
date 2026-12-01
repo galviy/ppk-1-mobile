@@ -20,6 +20,10 @@ service cloud.firestore {
 
     function kelasDok(kelasId) {
       return get(/databases/$(database)/documents/kelas/$(kelasId)).data;
+
+    function isPeserta(kelasId) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/kelas/$(kelasId)).data.pesertaUids;
     }
     function sesiDok(sesiId) {
       return get(/databases/$(database)/documents/sesi/$(sesiId)).data;
