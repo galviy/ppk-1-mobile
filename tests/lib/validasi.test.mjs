@@ -11,6 +11,7 @@ const { validateReason, checkSessionLeaveEligibility, isSessionEligibleForLeave 
 const sesiDasar = {
   id: 'sesi1',
   kelasId: 'kelasA',
+  laboratoriumId: 'lab-1',
   namaPraktikum: 'Praktikum Uji',
   tanggal: '2026-11-20',
   jamMulai: '08:00',
@@ -43,6 +44,12 @@ describe('FR-04.24 validasi sesi', () => {
     assert.match(cekSesi({ ...sesiDasar, jamMulai: '25:00' }), /Jam/);
     assert.match(cekSesi({ ...sesiDasar, jamMulai: '10:00', jamSelesai: '08:00' }), /setelah/);
     assert.match(cekSesi({ ...sesiDasar, kelasId: '' }), /kelas/);
+  });
+
+  it('mewajibkan laboratorium (acuan lokasi presensi)', () => {
+    assert.match(cekSesi({ ...sesiDasar, laboratoriumId: '' }), /laboratorium/i);
+    assert.match(cekSesi({ ...sesiDasar, laboratoriumId: '   ' }), /laboratorium/i);
+    assert.match(cekSesi({ ...sesiDasar, laboratoriumId: undefined }), /laboratorium/i);
   });
 });
 

@@ -8,6 +8,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LoadingRow, Notice, type NoticeData } from '@/components/notice';
 import { HasilLokasi } from '@/components/presensi/hasil-lokasi';
 import { PermissionNotice } from '@/components/device/PermissionNotice';
+import { InfoToleransi } from '@/components/presensi/info-toleransi';
+import { KehadiranBadge } from '@/components/presensi/kehadiran-badge';
 import PresensiMap from '@/components/presensi/PresensiMap';
 import { ScreenShell } from '@/components/screen-shell';
 import { ThemedText } from '@/components/themed-text';
@@ -18,10 +20,13 @@ import { PrimaryButton } from '@/components/ui/primary-button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import type { Profil } from '@/data/models';
 import { useCurrentLocation } from '@/hooks/use-location';
-import { useLabRef } from '@/hooks/use-lab-ref';
+import { useLaboratoriumDetail } from '@/hooks/use-laboratorium';
+import { useIzinSaya } from '@/hooks/use-izin';
+import { useNow } from '@/hooks/use-now';
 import { useKelasDetail, usePresensiSaya, useSesiDetail } from '@/hooks/use-praktikum';
 import { jamDetik, tanggalDariIso } from '@/lib/format';
 import { evaluasiLokasi } from '@/lib/geo';
+import { formatRupiah } from '@/lib/keterlambatan';
 import { DuplikatError, pesanError } from '@/lib/validasi';
 import { classifyDeviceError } from '@/lib/device-errors';
 import { catatPresensi } from '@/services/praktikum';
@@ -44,9 +49,13 @@ function Isi({ profil }: { profil: Profil }) {
   const { sesiId } = useLocalSearchParams<{ sesiId: string }>();
   const sesi = useSesiDetail(sesiId ?? null);
   const kelas = useKelasDetail(sesi.data?.kelasId ?? null);
-  const lab = useLabRef(sesi.data?.laboratoriumId ?? null);
+  const lab = useLaboratoriumDetail(sesi.data?.laboratoriumId ?? null);
   const saya = usePresensiSaya(sesiId ? [sesiId] : [], profil.uid);
   const loc = useCurrentLocation({ watch: true });
+  const now = useNow(1000);
+  const izinSaya = useIzinSaya(profil.uid);
+  // izin diterima = tidak hadir dengan izin (excused absence): presensi tidak boleh dibuat
+  const izinDiterima = sesiId ? izinSaya.bySesiId[sesiId]?.status === 'diterima' : false;
 
   const [konfirmasi, setKonfirmasi] = useState(false);
   const [mengirim, setMengirim] = useState(false);
@@ -62,6 +71,7 @@ function Isi({ profil }: { profil: Profil }) {
   let alasan: string | null = null;
   if (entri) alasan = null;
   else if (!sesi.data) alasan = null;
+  else if (izinDiterima) alasan = 'Izin Anda untuk sesi ini sudah disetujui (tidak hadir dengan izin), sehingga presensi tidak diperlukan.';
   else if (sesi.data.status === 'belum_dibuka') alasan = 'Sesi belum dibuka oleh asisten.';
   else if (sesi.data.status === 'ditutup') alasan = 'Sesi sudah ditutup.';
   else if (!sesi.data.laboratoriumId) alasan = 'Sesi ini belum ditautkan ke laboratorium. Hubungi asisten.';
@@ -72,7 +82,7 @@ function Isi({ profil }: { profil: Profil }) {
   else if (evaluasi && !evaluasi.boleh) alasan = evaluasi.alasan;
 
   const siapPresensi =
-    !entri && sesi.data?.status === 'dibuka' && !!sesi.data.laboratoriumId && !!lab.data &&
+    !entri && !izinDiterima && sesi.data?.status === 'dibuka' && !!sesi.data.laboratoriumId && !!lab.data &&
     !lab.loading && !!loc.lokasi && !!evaluasi?.boleh && !mengirim && !sesi.loading && !sesi.error;
 
   const kirimPresensi = async () => {
@@ -82,9 +92,15 @@ function Isi({ profil }: { profil: Profil }) {
     setHasil(null);
     setHasilOffline(false);
     try {
-      await catatPresensi(sesiId, profil, loc.lokasi);
+      const r = await catatPresensi(sesiId, profil, loc.lokasi);
       saya.retry();
-      setHasil({ tipe: 'ok', teks: 'Presensi berhasil dicatat. Terima kasih!' });
+      setHasil({
+        tipe: 'ok',
+        teks:
+          r.statusKehadiran === 'terlambat'
+            ? `Presensi tercatat TERLAMBAT ${r.terlambatMenit} menit. Denda ${formatRupiah(r.nominalDenda)} telah ditagihkan.`
+            : 'Presensi berhasil dicatat (tepat waktu). Terima kasih!',
+      });
     } catch (e) {
       setHasilOffline(classifyDeviceError(e) === 'offline');
       setHasil({
@@ -135,6 +151,8 @@ function Isi({ profil }: { profil: Profil }) {
             </View>
           </Card>
 
+          {!entri ? <InfoToleransi sesi={sesi.data} lab={lab.data} now={now} /> : null}
+
           {entri ? (
             <Card style={styles.sukses}>
               <ThemedText style={styles.suksesJudul}>✓ Presensi tercatat</ThemedText>
@@ -142,6 +160,12 @@ function Isi({ profil }: { profil: Profil }) {
                 Hadir pukul {entri.waktu ? jamDetik(entri.waktu) : '…'}
                 {entri.jarakMeter != null ? ` • ${Math.round(entri.jarakMeter)} m dari laboratorium` : ''}
               </ThemedText>
+              <KehadiranBadge jenis={entri.statusKehadiran === 'terlambat' ? 'terlambat' : 'tepat_waktu'} />
+              {entri.statusKehadiran === 'terlambat' ? (
+                <ThemedText type="small" style={styles.suksesTeks}>
+                  Terlambat {entri.terlambatMenit ?? 0} menit dari batas toleransi. Tagihan denda dapat dilihat di menu Tagihan.
+                </ThemedText>
+              ) : null}
             </Card>
           ) : null}
 

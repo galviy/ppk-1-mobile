@@ -12,8 +12,9 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Spacing } from '@/constants/theme';
 import { STATUS_IZIN_LABEL, type StatusIzin } from '@/data/izin-types';
 import type { Sesi } from '@/data/models';
-import { useSemuaIzin } from '@/hooks/use-izin';
-import { useKelasAsisten, useSesiAsisten } from '@/hooks/use-praktikum';
+import { useAuth } from '@/context/AuthContext';
+import { useIzinAsprak } from '@/hooks/use-izin';
+import { useSesiAsprak } from '@/hooks/use-praktikum';
 
 type FilterStatus = 'semua' | StatusIzin;
 
@@ -29,9 +30,12 @@ export default function AsprakIzinScreen() {
 }
 
 function Isi() {
-  const semuaIzin = useSemuaIzin();
-  const sesi = useSesiAsisten();
-  const kelas = useKelasAsisten();
+  const { user } = useAuth();
+  const asprak = useSesiAsprak(user?.uid ?? null);
+  const sesi = { data: asprak.sesi, loading: asprak.loading, error: asprak.error, retry: asprak.retry };
+  const kelas = { data: asprak.kelas, loading: asprak.loading, error: asprak.error, retry: asprak.retry };
+  // FR-S4-02.11: hanya izin pada kelas tanggung jawab Asprak
+  const semuaIzin = useIzinAsprak(asprak.loading ? null : asprak.kelas.map((k) => k.id));
   const [filter, setFilter] = useState<FilterStatus>('semua');
 
   const sesiById = useMemo(

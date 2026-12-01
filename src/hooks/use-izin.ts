@@ -6,7 +6,9 @@ import type { Izin } from '@/data/izin-types';
 import type { Live } from '@/hooks/use-praktikum';
 import {
   pesanErrorIzin,
+  subscribeIzinAsprak,
   subscribeIzinById,
+  subscribeIzinSesi,
   subscribeIzinSaya,
   subscribeSemuaIzin,
 } from '@/services/izin';
@@ -98,4 +100,20 @@ export function useSemuaIzin() {
 export function useIzinDetail(id: string | null) {
   const sub = useMemo(() => (id ? subscribeIzinById(id) : null), [id]);
   return useLiveIzin<Izin | null>(sub, null);
+}
+
+/** Izin pada kelas tanggung jawab Asprak (FR-S4-02.11); `kelasIds` berasal dari useSesiAsprak().kelas. */
+export function useIzinAsprak(kelasIds: string[] | null) {
+  const key = kelasIds ? kelasIds.join(',') : null;
+  const sub = useMemo(
+    () => (key === null ? null : subscribeIzinAsprak(key ? key.split(',') : [])),
+    [key],
+  );
+  return useLiveIzin(sub, KOSONG_IZIN);
+}
+
+/** Izin pada satu sesi (rekap Asprak). */
+export function useIzinSesi(sesiId: string | null) {
+  const sub = useMemo(() => (sesiId ? subscribeIzinSesi(sesiId) : null), [sesiId]);
+  return useLiveIzin(sub, KOSONG_IZIN);
 }
