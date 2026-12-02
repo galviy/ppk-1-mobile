@@ -7,6 +7,7 @@ import {
   subscribeKelasAsisten,
   subscribeKelasAsprak,
   subscribeSesiAsprak,
+  setStatusSesi,
   subscribeTagihanSaya,
   subscribeTagihanSesi,
   subscribeKelasSaya,
@@ -130,15 +131,56 @@ export function useKelasDetail(id: string | null) {
  * Asprak (FR-S4-02.1): hanya kelas tempat uid tercantum di asprakUids, beserta sesinya.
  * Perubahan penugasan oleh Aslab langsung tercermin (real-time).
  */
+
 export function useSesiAsprak(uid: string | null) {
   const subKelas = useMemo(() => (uid ? subscribeKelasAsprak(uid) : null), [uid]);
   const kelas = useLive(subKelas, KOSONG.kelas);
   const idsKey = kelas.data.map((k) => k.id).sort().join(',');
+
   const subSesi = useMemo(
     () => (!uid || kelas.loading ? null : subscribeSesiAsprak(idsKey ? idsKey.split(',') : [])),
     [uid, kelas.loading, idsKey],
   );
+
   const sesi = useLive(subSesi, KOSONG.sesi);
+
+  // Penutupan otomatis sesi yang sudah melewati jam selesai.
+  useEffect(() => {
+    if (!uid || kelas.loading || sesi.loading) return;
+
+    const periksaSesi = () => {
+      const sekarang = Date.now();
+
+      sesi.data.forEach((item) => {
+        if (item.status !== 'dibuka') return;
+
+        const waktuSelesai = new Date(
+          `${item.tanggal}T${item.jamSelesai}:00`,
+        ).getTime();
+
+        if (
+          !Number.isNaN(waktuSelesai) &&
+          sekarang >= waktuSelesai
+        ) {
+          void setStatusSesi(item.id, 'ditutup').catch((error) => {
+            console.warn(
+              `[otomatis tutup] Gagal menutup sesi ${item.id}:`,
+              error,
+            );
+          });
+        }
+      });
+    };
+
+    // Periksa langsung ketika hook aktif.
+    periksaSesi();
+
+    // Periksa kembali setiap satu menit.
+    const interval = setInterval(periksaSesi, 60_000);
+
+    return () => clearInterval(interval);
+  }, [uid, kelas.loading, sesi.loading, sesi.data]);
+
   return {
     kelas: kelas.data,
     sesi: sesi.data,
@@ -150,6 +192,7 @@ export function useSesiAsprak(uid: string | null) {
     },
   };
 }
+
 
 /** Tagihan denda satu sesi per uid praktikan (rekap Asprak). */
 export function useTagihanSesi(sesiId: string | null, kelasId: string | null) {

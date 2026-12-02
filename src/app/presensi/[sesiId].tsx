@@ -102,6 +102,8 @@ function Isi({ profil }: { profil: Profil }) {
             : 'Presensi berhasil dicatat (tepat waktu). Terima kasih!',
       });
     } catch (e) {
+      console.error('[PRESENSI] Error asli:', e);
+
       setHasilOffline(classifyDeviceError(e) === 'offline');
       setHasil({
         tipe: e instanceof DuplikatError ? 'ok' : 'err',

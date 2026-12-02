@@ -42,6 +42,7 @@ import {
 import { kirimNotifikasiTagihanDibuat } from '@/services/notifikasi-tagihan';
 import { kirimNotifikasiJadwalBerubah, kirimNotifikasiSesiDibuka } from '@/services/push-sender';
 
+
 export type OnData<T> = (data: T) => void;
 export type OnError = (e: unknown) => void;
 export type Subscribe<T> = (onData: OnData<T>, onError: OnError) => Unsubscribe;
@@ -500,9 +501,31 @@ export async function catatPresensi(
     infoTagihan = null; // callback dapat dijalankan ulang oleh Firestore
     // Semua pembacaan harus dilakukan sebelum penulisan transaksi.
     const sesiSnap = await tx.get(sesiRef);
-    if (!sesiSnap.exists()) throw new AppError('Sesi tidak ditemukan.');
+
+    if (!sesiSnap.exists()) {
+      throw new AppError('Sesi tidak ditemukan.');
+    }
+
     if (sesiSnap.get('status') !== 'dibuka') {
       throw new AppError('Sesi belum dibuka atau sudah ditutup.');
+    }
+
+    // Validasi batas waktu presensi berdasarkan tanggal dan jam selesai sesi.
+    const tanggal = sesiSnap.get('tanggal');
+    const jamSelesai = sesiSnap.get('jamSelesai');
+
+    if (typeof tanggal !== 'string' || typeof jamSelesai !== 'string') {
+      throw new AppError('Informasi waktu sesi tidak valid. Hubungi asisten.');
+    }
+
+    const waktuSelesai = new Date(`${tanggal}T${jamSelesai}:00`);
+
+    if (Number.isNaN(waktuSelesai.getTime())) {
+      throw new AppError('Format waktu selesai sesi tidak valid.');
+    }
+
+    if (Date.now() >= waktuSelesai.getTime()) {
+      throw new AppError('Waktu presensi sudah berakhir.');
     }
 
     const laboratoriumId = sesiSnap.get('laboratoriumId');
