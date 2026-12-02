@@ -10,6 +10,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 
+import { useRouter } from 'expo-router';
 import { db } from '../../config/firebase';
 import React, { useState } from 'react';
 import {
@@ -26,6 +27,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
 import { ScreenShell } from '../../components/screen-shell';
+import { ThemedText } from '../../components/themed-text';
+import { PrimaryButton } from '../../components/ui/primary-button';
 import {
   buatTemplateCsv,
   TEMPLATE_BULK,
@@ -45,6 +48,7 @@ const LABEL: Record<JenisBulk, string> = {
 };
 
 export default function AslabBulkInsertScreen() {
+  const router = useRouter();
   const [jenis, setJenis] = useState<JenisBulk>('laboratorium');
   const [hasil, setHasil] = useState<HasilParseBulk | null>(null);
   const [loading, setLoading] = useState(false);
@@ -307,8 +311,11 @@ export default function AslabBulkInsertScreen() {
   }
 
   return (
-    <ScreenShell>
+    <ScreenShell safeBottom>
       <ScrollView contentContainerStyle={styles.container}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <ThemedText type="linkPrimary">← Kembali</ThemedText>
+        </Pressable>
         <Text style={[styles.title, { color: theme.text }]}>Bulk Insert</Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Impor data dari file CSV dengan pratinjau dan validasi sebelum disimpan.
@@ -355,25 +362,23 @@ export default function AslabBulkInsertScreen() {
           <Text style={[styles.small, { color: theme.textMuted }]}>
             Kolom: {TEMPLATE_BULK[jenis].kolom.join(', ')}
           </Text>
-          <Pressable
-            style={styles.primaryButton}
+          <PrimaryButton
+            label="Unduh Template CSV"
             onPress={() => void unduhTemplate()}
-          >
-            <Text style={styles.primaryText}>Unduh Template CSV</Text>
-          </Pressable>
+            style={styles.actionBtn}
+          />
         </View>
 
         <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
           <Text style={[styles.sectionTitle, { color: theme.primaryText }]}>
             3. Pilih file CSV
           </Text>
-          <Pressable
-            style={styles.primaryButton}
-            onPress={() => void pilihCsv()}
+          <PrimaryButton
+            label="Pilih File CSV"
             disabled={loading}
-          >
-            <Text style={styles.primaryText}>Pilih File CSV</Text>
-          </Pressable>
+            onPress={() => void pilihCsv()}
+            style={styles.actionBtn}
+          />
 
           {!!namaFile && <Text style={[styles.filename, { color: theme.text }]}>File: {namaFile}</Text>}
           {!!pesan && <Text style={[styles.description, { color: theme.textSecondary }]}>{pesan}</Text>}
@@ -435,19 +440,12 @@ export default function AslabBulkInsertScreen() {
               </View>
             ))}
 
-            <Pressable
-              style={[
-                styles.primaryButton,
-                (!hasil.berhasil || loading || hasil.totalValid === 0) &&
-                  styles.disabledButton,
-              ]}
+            <PrimaryButton
+              label={`Simpan ${hasil.totalValid} ${LABEL[jenis]}`}
               disabled={!hasil.berhasil || loading || hasil.totalValid === 0}
               onPress={() => void simpanBulk()}
-            >
-              <Text style={styles.primaryText}>
-                Simpan {hasil.totalValid} {LABEL[jenis]}
-              </Text>
-            </Pressable>
+              style={styles.actionBtn}
+            />
           </View>
         )}
       </ScrollView>
@@ -460,6 +458,9 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 40,
     gap: 14,
+  },
+  backBtn: {
+    alignSelf: 'flex-start',
   },
   title: {
     fontSize: 24,
@@ -502,35 +503,8 @@ const styles = StyleSheet.create({
   small: {
     fontSize: 12,
   },
-  secondaryButton: {
-    backgroundColor: '#DBEAFE',
-    borderWidth: 1,
-    borderColor: '#2563EB',
-    borderRadius: 9,
-    padding: 14,
-    alignItems: 'center',
+  actionBtn: {
     marginTop: 6,
-  },
-
-  secondaryText: {
-    color: '#1D4ED8',
-    fontWeight: '700',
-  },
-
-  primaryButton: {
-    backgroundColor: '#2563EB',
-    borderRadius: 9,
-    padding: 14,
-    alignItems: 'center',
-    marginTop: 6,
-  },
-
-  primaryText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  disabledButton: {
-    opacity: 0.45,
   },
   filename: {
     fontWeight: '600',

@@ -17,14 +17,16 @@ import type { Peserta } from '@/data/models';
 import { useKelasAsisten, usePeserta, usePraktikanTerdaftar } from '@/hooks/use-praktikum';
 import { cekPeserta, pesanError } from '@/lib/validasi';
 import { hapusPeserta, tambahPeserta, ubahPeserta } from '@/services/praktikum';
+import { useTheme } from '../../../hooks/use-theme';
 
 type FormState = { uid: string; nama: string; nim: string; baru: boolean };
 
 export default function PesertaScreen() {
-  return <ScreenShell>{() => <Isi />}</ScreenShell>;
+  return <ScreenShell safeBottom>{() => <Isi />}</ScreenShell>;
 }
 
 function Isi() {
+  const theme = useTheme();
   const { kelasId } = useLocalSearchParams<{ kelasId: string }>();
   const kelas = useKelasAsisten();
   const peserta = usePeserta(kelasId ?? null);
@@ -73,7 +75,7 @@ function Isi() {
   return (
     <View style={styles.content}>
       <Pressable onPress={() => router.back()} style={styles.back}>
-        <ThemedText type="smallBold" style={styles.backText}>← Kembali</ThemedText>
+        <ThemedText type="linkPrimary">← Kembali</ThemedText>
       </Pressable>
       <View style={styles.titleRow}>
         <View style={styles.flex}>
@@ -128,8 +130,14 @@ function Isi() {
             {kandidat.map((p) => {
               const aktif = form.uid === p.uid;
               return (
-                <Pressable key={p.uid} onPress={() => setForm({ uid: p.uid, nama: p.nama, nim: p.nim ?? '', baru: true })}
-                  style={[styles.opsi, aktif && styles.opsiAktif]}>
+                <Pressable
+                  key={p.uid}
+                  onPress={() => setForm({ uid: p.uid, nama: p.nama, nim: p.nim ?? '', baru: true })}
+                  style={[
+                    styles.opsi,
+                    { borderColor: aktif ? theme.primary : theme.borderSubtle },
+                    aktif && { backgroundColor: theme.primaryBg },
+                  ]}>
                   <ThemedText type="smallBold">{p.nama}</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">{p.nim || 'NIM belum diisi'}</ThemedText>
                 </Pressable>
@@ -159,7 +167,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flex: 1, paddingHorizontal: Spacing.four },
   back: { paddingTop: Spacing.three },
-  backText: { color: '#2563EB' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: Spacing.three },
   pageTitle: { fontSize: 22, lineHeight: 28 },
   small: { fontSize: 13 },
@@ -169,6 +176,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8, marginTop: 6 },
   smallBtn: { flex: 1, paddingVertical: 9 },
   kandidat: { gap: 8 },
-  opsi: { borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, padding: 10 },
-  opsiAktif: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
+  opsi: { borderWidth: 1, borderRadius: 10, padding: 10 },
 });

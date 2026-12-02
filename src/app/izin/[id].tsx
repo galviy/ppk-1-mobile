@@ -42,7 +42,7 @@ export default function DetailIzinScreen() {
   if (!isLoading && !user) {
     return <Redirect href="/(auth)/login" />;
   }
-  return <ScreenShell>{(profil) => <Isi profil={profil} />}</ScreenShell>;
+  return <ScreenShell safeBottom>{(profil) => <Isi profil={profil} />}</ScreenShell>;
 }
 
 function Isi({ profil }: { profil: Profil }) {
@@ -89,9 +89,7 @@ function Isi({ profil }: { profil: Profil }) {
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
       <Stack.Screen options={{ title: 'Detail Izin' }} />
       <Pressable onPress={() => router.back()}>
-        <ThemedText type="smallBold" style={styles.back}>
-          ← Kembali
-        </ThemedText>
+        <ThemedText type="linkPrimary">← Kembali</ThemedText>
       </Pressable>
 
       <Notice
@@ -198,9 +196,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
+    paddingBottom: Spacing.five,
     gap: 14,
   },
-  back: { color: '#2563EB' },
   card: { gap: 2 },
   row: {
     flexDirection: 'row',

@@ -3,6 +3,7 @@ import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '../hooks/use-theme';
 
 export type NoticeData = { tipe: 'ok' | 'err'; teks: string } | null;
 
@@ -13,19 +14,33 @@ export function Notice({
   data: NoticeData;
   onRetry?: () => void;
 }) {
+  const theme = useTheme();
   if (!data) return null;
   const ok = data.tipe === 'ok';
   return (
-    <View style={[styles.box, ok ? styles.ok : styles.err]}>
-      <ThemedText type="small" style={[styles.text, ok ? styles.okText : styles.errText]}>
+    <View
+      style={[
+        styles.box,
+        {
+          backgroundColor: ok ? theme.successBg : theme.dangerBg,
+          borderColor: ok ? theme.successBorder : theme.dangerBorder,
+        },
+      ]}>
+      <ThemedText
+        type="small"
+        style={[styles.text, { color: ok ? theme.successText : theme.dangerText }]}>
         {data.teks}
       </ThemedText>
       {!ok && onRetry ? (
         <Pressable
           onPress={onRetry}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.7 }]}>
-          <Text style={styles.retryText}>Coba lagi</Text>
+          style={({ pressed }) => [
+            styles.retryBtn,
+            { backgroundColor: theme.danger },
+            pressed && { opacity: 0.7 },
+          ]}>
+          <Text style={[styles.retryText, { color: theme.onPrimary }]}>Coba lagi</Text>
         </Pressable>
       ) : null}
     </View>
@@ -33,9 +48,10 @@ export function Notice({
 }
 
 export function LoadingRow({ label = 'Memuat data…' }: { label?: string }) {
+  const theme = useTheme();
   return (
     <View style={styles.loading}>
-      <ActivityIndicator />
+      <ActivityIndicator color={theme.primary} />
       <ThemedText themeColor="textSecondary">{label}</ThemedText>
     </View>
   );
@@ -52,16 +68,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   text: { flex: 1 },
-  ok: { backgroundColor: '#DCFCE7', borderColor: '#86EFAC' },
-  err: { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' },
-  okText: { color: '#15803D' },
-  errText: { color: '#B91C1C' },
   retryBtn: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#B91C1C',
   },
-  retryText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
+  retryText: { fontSize: 12, fontWeight: '600' },
   loading: { flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', padding: 24 },
 });

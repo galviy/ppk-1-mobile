@@ -22,6 +22,7 @@ import { formatRupiah, kebijakanDariLab } from '@/lib/keterlambatan';
 import { useLaboratoriumList } from '@/hooks/use-laboratorium';
 import { cekSesi, pesanError } from '@/lib/validasi';
 import { hapusSesi, tambahSesi, ubahSesi } from '@/services/praktikum';
+import { useTheme } from '../../hooks/use-theme';
 
 type FormState = InputSesi & { id?: string };
 const hariIni = () => new Date().toISOString().slice(0, 10);
@@ -34,6 +35,7 @@ export default function AsistenSesiScreen() {
 }
 
 function Isi() {
+  const theme = useTheme();
   const { user } = useAuth();
   // FR-S4-02.1: hanya kelas/sesi tempat uid tercantum di asprakUids (real-time)
   const asprak = useSesiAsprak(user?.uid ?? null);
@@ -150,15 +152,18 @@ function Isi() {
           {kelas.data.map((k) => {
             const aktif = form?.kelasId === k.id;
             return (
-              <Pressable key={k.id} onPress={() => set('kelasId')(k.id)} style={[styles.chip, aktif && styles.chipActive]}>
-                <Text style={[styles.chipText, aktif && styles.chipTextActive]}>{k.nama}</Text>
+              <Pressable
+                key={k.id}
+                onPress={() => set('kelasId')(k.id)}
+                style={[styles.chip, { backgroundColor: aktif ? theme.primary : theme.secondaryBg }]}>
+                <Text style={[styles.chipText, { color: aktif ? theme.onPrimary : theme.secondaryText }]}>{k.nama}</Text>
               </Pressable>
             );
           })}
         </View>
         <ThemedText type="small" themeColor="textSecondary">Laboratorium</ThemedText>
         {laboratorium.data.length === 0 ? (
-          <ThemedText type="small" style={{ color: '#B91C1C' }}>Belum ada laboratorium. Tambahkan data laboratorium terlebih dahulu.</ThemedText>
+          <ThemedText type="small" style={{ color: theme.danger }}>Belum ada laboratorium. Tambahkan data laboratorium terlebih dahulu.</ThemedText>
         ) : (
           <View style={styles.chips}>
             {laboratorium.data.map((lab) => {
@@ -167,9 +172,9 @@ function Isi() {
                 <Pressable
                   key={lab.id}
                   onPress={() => setForm((f) => f ? { ...f, laboratoriumId: lab.id, ruang: lab.nama } : f)}
-                  style={[styles.chip, aktif && styles.chipActive]}
+                  style={[styles.chip, { backgroundColor: aktif ? theme.primary : theme.secondaryBg }]}
                 >
-                  <Text style={[styles.chipText, aktif && styles.chipTextActive]}>{lab.nama}</Text>
+                  <Text style={[styles.chipText, { color: aktif ? theme.onPrimary : theme.secondaryText }]}>{lab.nama}</Text>
                 </Pressable>
               );
             })}
@@ -261,8 +266,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   smallBtn: { flex: 1, paddingVertical: 9 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: '#F1F5F9' },
-  chipActive: { backgroundColor: '#2563EB' },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#475569' },
-  chipTextActive: { color: '#FFFFFF' },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },
+  chipText: { fontSize: 13, fontWeight: '600' },
 });

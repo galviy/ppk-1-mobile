@@ -1,7 +1,7 @@
 // Layar formulir pengajuan izin praktikan (SRS-03: FR-03.1 s.d. FR-03.10).
 import { Href, Redirect, router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { LeaveRequestForm } from '@/components/izin/leave-request-form';
 import { LoadingRow, Notice, type NoticeData } from '@/components/notice';
@@ -22,7 +22,7 @@ export default function AjukanIzinScreen() {
   if (!isLoading && !user) {
     return <Redirect href="/(auth)/login" />;
   }
-  return <ScreenShell>{(profil) => <Isi profil={profil} />}</ScreenShell>;
+  return <ScreenShell safeBottom>{(profil) => <Isi profil={profil} />}</ScreenShell>;
 }
 
 function Isi({ profil }: { profil: Profil }) {
@@ -73,15 +73,16 @@ function Isi({ profil }: { profil: Profil }) {
   const loading = jadwal.loading || presensiSaya.loading || izinSaya.loading;
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.scrollContent}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}>
-      <Pressable onPress={() => router.back()}>
-        <ThemedText type="smallBold" style={styles.back}>
-          ← Kembali
-        </ThemedText>
-      </Pressable>
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        <Pressable onPress={() => router.back()}>
+          <ThemedText type="linkPrimary">← Kembali</ThemedText>
+        </Pressable>
 
       <View style={styles.header}>
         <ThemedText type="subtitle" style={styles.pageTitle}>
@@ -119,18 +120,20 @@ function Isi({ profil }: { profil: Profil }) {
           onSubmit={handleSubmit}
         />
       )}
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
+    paddingBottom: Spacing.six,
     gap: 12,
   },
-  back: { color: '#2563EB' },
   header: { gap: 4 },
   pageTitle: { fontSize: 22, lineHeight: 28 },
   small: { fontSize: 13 },

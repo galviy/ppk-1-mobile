@@ -8,6 +8,7 @@ import type { Laboratorium } from '@/data/lab-types';
 import type { Sesi } from '@/data/models';
 import { jamDetik } from '@/lib/format';
 import { formatRupiah, hitungBatasToleransiMs, kebijakanDariLab } from '@/lib/keterlambatan';
+import { useTheme } from '../../hooks/use-theme';
 
 type Props = { sesi: Sesi; lab: Laboratorium | null; now: Date };
 
@@ -19,6 +20,7 @@ function format(ms: number) {
 }
 
 export function InfoToleransi({ sesi, lab, now }: Props) {
+  const theme = useTheme();
   // snapshot kebijakan di sesi (sejak dibuka) lebih utama daripada pengaturan lab saat ini
   const kebijakan =
     typeof sesi.gracePeriodMenit === 'number'
@@ -35,7 +37,7 @@ export function InfoToleransi({ sesi, lab, now }: Props) {
   if (sesi.status === 'belum_dibuka') {
     status = {
       teks: 'Waktu mulai dihitung sejak sesi dibuka oleh asprak.',
-      warna: '#475569',
+      warna: theme.textSecondary,
     };
   } else if (sesi.status === 'dibuka') {
     if (sesi.dibukaPada && typeof sesi.gracePeriodMenit === 'number') {
@@ -48,15 +50,15 @@ export function InfoToleransi({ sesi, lab, now }: Props) {
       const sisa = batasMs - now.getTime();
       status =
         sisa >= 0
-          ? { teks: `Masih dalam masa toleransi — sisa ${format(sisa)}`, warna: '#15803D' }
+          ? { teks: `Masih dalam masa toleransi — sisa ${format(sisa)}`, warna: theme.success }
           : {
               teks: `Melewati toleransi. Presensi akan dicatat terlambat dan menimbulkan denda ${denda}.`,
-              warna: '#B91C1C',
+              warna: theme.danger,
             };
     } else {
       status = {
         teks: 'Sesi ini dibuka sebelum aturan keterlambatan berlaku: tidak ada denda.',
-        warna: '#475569',
+        warna: theme.textSecondary,
       };
     }
   }

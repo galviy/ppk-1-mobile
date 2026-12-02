@@ -6,11 +6,13 @@ import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import type { StatusIzin } from '@/hooks/use-location';
 import { AKURASI_MAKS_METER, type HasilLokasi as HasilEvaluasi, type LokasiInput } from '@/lib/geo';
+import { useTheme } from '../../hooks/use-theme';
 
 type Status = 'ok' | 'gagal' | 'netral';
 
 function Baris({ label, nilai, status }: { label: string; nilai: string; status: Status }) {
-  const warna = status === 'ok' ? '#15803D' : status === 'gagal' ? '#B91C1C' : undefined;
+  const theme = useTheme();
+  const warna = status === 'ok' ? theme.success : status === 'gagal' ? theme.danger : undefined;
   const ikon = status === 'ok' ? '✓ ' : status === 'gagal' ? '✗ ' : '';
   return (
     <View style={styles.row}>
