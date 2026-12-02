@@ -3,6 +3,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDocs,
   limit,
@@ -21,6 +22,7 @@ import type { InputLab, Laboratorium } from '@/data/lab-types';
 import { cekLab } from '@/lib/validasi-lab';
 import { AppError } from '@/lib/validasi';
 import type { Subscribe } from '@/services/praktikum';
+import { useKelasAsisten } from '@/hooks/use-praktikum';
 
 // Membaca array string dari Firestore
 const ambilStringArray = (value: unknown): string[] | undefined => {
@@ -139,29 +141,62 @@ export const subscribeLabById =
       err
     );
 
-// Menambahkan laboratorium
-export async function tambahLab(i: InputLab) {
+// Menambahkan laboratorium sekaligus menghubungkan beberapa kelas.
+export async function tambahLab(i: InputLab, kelasIds: string[] = []) {
   const msg = cekLab(i);
   if (msg) throw new AppError(msg);
 
-  const dataLab = {
+  const daftarKelas = await getDocs(collection(db, 'kelas'));
+  const labRef = doc(collection(db, 'laboratorium'));
+  const batch = writeBatch(db);
+
+  batch.set(labRef, {
     ...bersihkan(i),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-  };
+  });
 
-  await addDoc(collection(db, 'laboratorium'), dataLab);
+  daftarKelas.forEach((kelas) => {
+    if (kelasIds.includes(kelas.id)) {
+      batch.update(kelas.ref, { laboratoriumId: labRef.id });
+    }
+  });
+
+  await batch.commit();
 }
 
-// Mengubah laboratorium
-export async function ubahLab(id: string, i: InputLab) {
+// Mengubah laboratorium sekaligus memperbarui kelas yang terhubung.
+export async function ubahLab(
+  id: string,
+  i: InputLab,
+  kelasIds: string[] = [],
+) {
   const msg = cekLab(i);
   if (msg) throw new AppError(msg);
 
-  await updateDoc(doc(db, 'laboratorium', id), {
+  const daftarKelas = await getDocs(collection(db, 'kelas'));
+  const batch = writeBatch(db);
+  const labRef = doc(db, 'laboratorium', id);
+  const kelasTerpilih = new Set(kelasIds);
+
+  batch.update(labRef, {
     ...bersihkan(i),
     updatedAt: serverTimestamp(),
   });
+
+  daftarKelas.forEach((kelas) => {
+    const labLama = kelas.data().laboratoriumId;
+
+    if (kelasTerpilih.has(kelas.id)) {
+      batch.update(kelas.ref, { laboratoriumId: id });
+    } else if (labLama === id) {
+      batch.update(kelas.ref, {
+        laboratoriumId: deleteField(),
+      });
+    }
+  });
+
+  await batch.commit();
 }
 
 // Menghapus laboratorium yang belum digunakan sesi
