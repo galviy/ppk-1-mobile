@@ -120,7 +120,7 @@ export default function LoginScreen() {
               />
             </View>
             <ThemedText type="subtitle" style={styles.title}>
-              Praktikum PPK
+              Praktikum
             </ThemedText>
             <ThemedText themeColor="textSecondary" style={styles.subtitle}>
               Masuk ke akun Anda untuk mengakses jadwal, presensi, pengelolaan lab, dan sesi
@@ -215,26 +215,6 @@ export default function LoginScreen() {
               </Pressable>
             </View>
           </Card>
-
-          {/* Info Peran */}
-          <View
-            style={[
-              styles.hintSection,
-              {
-                backgroundColor: theme.backgroundElement,
-                borderColor: theme.borderSubtle,
-              },
-            ]}>
-            <View style={styles.hintHeader}>
-              <Ionicons name="bulb-outline" size={15} color={theme.info} />
-              <Text style={[styles.hintBadge, { color: theme.text }]}>
-                Tips Pengujian
-              </Text>
-            </View>
-            <Text style={[styles.hintText, { color: theme.textSecondary }]}>
-              Gunakan email dan kata sandi yang telah Anda daftarkan. Pengguna diarahkan otomatis ke halaman Aslab, Asprak, atau Praktikan sesuai perannya.
-            </Text>
-          </View>
         </ScrollView>
       </SafeAreaView>
     </ThemedView>

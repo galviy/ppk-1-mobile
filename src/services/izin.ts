@@ -202,12 +202,22 @@ export const subscribeIzinAsprak =
   };
 
 /** Izin pada satu sesi (rekap Asprak: praktikan tidak hadir dengan izin). */
+/** Izin pada satu sesi, dibatasi berdasarkan kelas tanggung jawab Asprak. */
 export const subscribeIzinSesi =
-  (sesiId: string): Subscribe<Izin[]> =>
+  (sesiId: string, kelasId: string): Subscribe<Izin[]> =>
   (ok, err) =>
     onSnapshot(
-      query(collection(db, IZIN_COLLECTION), where('sesiId', '==', sesiId)),
-      (s) => ok(s.docs.map(mapIzin).sort(urutIzinAsisten)),
+      query(
+        collection(db, IZIN_COLLECTION),
+        where('kelasId', '==', kelasId),
+      ),
+      (s) =>
+        ok(
+          s.docs
+            .map(mapIzin)
+            .filter((izin) => izin.sesiId === sesiId)
+            .sort(urutIzinAsisten),
+        ),
       err,
     );
 

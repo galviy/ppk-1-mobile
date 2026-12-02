@@ -1,3 +1,4 @@
+
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
@@ -10,24 +11,39 @@ import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InputField } from '@/components/ui/input-field';
 import { PrimaryButton } from '@/components/ui/primary-button';
+import { PermissionNotice } from '@/components/device/PermissionNotice';
+
 import { Spacing } from '@/constants/theme';
 import type { FormLab, Laboratorium } from '@/data/lab-types';
 import { useLaboratoriumList } from '@/hooks/use-laboratorium';
+import { useCurrentLocation } from '@/hooks/use-location';
 import { pesanError } from '@/lib/validasi';
 import { parseInputLab } from '@/lib/validasi-lab';
 import { hapusLab, tambahLab, ubahLab } from '@/services/laboratorium';
-import { PermissionNotice } from '@/components/device/PermissionNotice';
-import { useCurrentLocation } from '@/hooks/use-location';
+import { useAuth } from '@/context/AuthContext';
+import { useRouter } from 'expo-router';
 
-type FormState = FormLab & { id?: string };
+type FormState = FormLab & {
+  id?: string;
+  lokasi: string;
+  mataKuliahKode: string;
+  mataKuliahNama: string;
+  gracePeriodMenit: string;
+  nominalDenda: string;
+};
 
 const FORM_KOSONG: FormState = {
   nama: '',
   kode: '',
   deskripsi: '',
+  lokasi: '',
+  mataKuliahKode: '',
+  mataKuliahNama: '',
   latitude: '',
   longitude: '',
-  radiusMeter: '100'
+  radiusMeter: '100',
+  gracePeriodMenit: '0',
+  nominalDenda: '0',
 };
 
 export default function AslabLaboratoriumScreen() {
@@ -35,7 +51,10 @@ export default function AslabLaboratoriumScreen() {
 }
 
 function Isi() {
+  const router = useRouter();
   const labs = useLaboratoriumList();
+  const { user, firebaseUser } = useAuth();
+
   const [form, setForm] = useState<FormState | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,33 +62,93 @@ function Isi() {
   const [notice, setNotice] = useState<NoticeData>(null);
   const [ambilLokasi, setAmbilLokasi] = useState(false);
 
-  const isiKoordinat = useCallback((latitude: number, longitude: number) => {
-    setForm((f) =>
-      f
-        ? {
-            ...f,
-            latitude: String(latitude),
-            longitude: String(longitude),
-          }
-        : f,
-    );
+  const isiKoordinat = useCallback(
+    (latitude: number, longitude: number) => {
+      setForm((f) =>
+        f
+          ? {
+              ...f,
+              latitude: String(latitude),
+              longitude: String(longitude),
+            }
+          : f,
+      );
 
-    setAmbilLokasi(false);
+      setAmbilLokasi(false);
+      setFormError(null);
+    },
+    [],
+  );
+
+  const set = (k: keyof FormState) => (v: string) => {
+    setForm((f) => (f ? { ...f, [k]: v } : f));
     setFormError(null);
-  }, []);
-
-  const set = (k: keyof FormLab) => (v: string) => setForm((f) => (f ? { ...f, [k]: v } : f));
+  };
 
   const simpan = async () => {
     if (!form) return;
+
+    // Validasi enam field utama
     const { input, error } = parseInputLab(form);
-    if (error) return setFormError(error);
+
+    if (error) {
+      setFormError(error);
+      return;
+    }
+
+    // Validasi grace period
+    const gracePeriodMenit = Number(
+      form.gracePeriodMenit.replace(',', '.'),
+    );
+
+    if (
+      !Number.isInteger(gracePeriodMenit) ||
+      gracePeriodMenit < 0 ||
+      gracePeriodMenit > 120
+    ) {
+      setFormError('Grace period harus berupa bilangan bulat 0–120 menit.');
+      return;
+    }
+
+    // Validasi nominal denda
+    const nominalDenda = Number(
+      form.nominalDenda.replace(',', '.'),
+    );
+
+    if (
+      !Number.isSafeInteger(nominalDenda) ||
+      nominalDenda < 0
+    ) {
+      setFormError('Nominal denda harus berupa bilangan bulat minimal 0.');
+      return;
+    }
+
+    // Gabungkan seluruh field untuk dikirim ke service
+    const data = {
+      ...input,
+      lokasi: form.lokasi.trim(),
+      mataKuliahKode: form.mataKuliahKode.trim(),
+      mataKuliahNama: form.mataKuliahNama.trim(),
+      gracePeriodMenit,
+      nominalDenda,
+    };
+
     setBusy(true);
+
     try {
-      if (form.id) await ubahLab(form.id, input);
-      else await tambahLab(input);
+      if (form.id) {
+        await ubahLab(form.id, data);
+      } else {
+        await tambahLab(data);
+      }
+
       setForm(null);
-      setNotice({ tipe: 'ok', teks: form.id ? 'Laboratorium diperbarui.' : 'Laboratorium ditambahkan.' });
+      setNotice({
+        tipe: 'ok',
+        teks: form.id
+          ? 'Laboratorium diperbarui.'
+          : 'Laboratorium ditambahkan.',
+      });
     } catch (e) {
       setFormError(pesanError(e));
     } finally {
@@ -79,18 +158,28 @@ function Isi() {
 
   const konfirmasiHapus = async () => {
     if (!hapus) return;
+
     const target = hapus;
     setHapus(null);
+
     try {
       await hapusLab(target.id);
-      setNotice({ tipe: 'ok', teks: 'Laboratorium dihapus.' });
+      setNotice({
+        tipe: 'ok',
+        teks: 'Laboratorium dihapus.',
+      });
     } catch (e) {
-      setNotice({ tipe: 'err', teks: pesanError(e) });
+      setNotice({
+        tipe: 'err',
+        teks: pesanError(e),
+      });
     }
   };
 
   const bukaForm = (lab?: Laboratorium) => {
     setFormError(null);
+    setAmbilLokasi(false);
+
     setForm(
       lab
         ? {
@@ -98,11 +187,16 @@ function Isi() {
             nama: lab.nama,
             kode: lab.kode,
             deskripsi: lab.deskripsi,
+            lokasi: lab.lokasi ?? '',
+            mataKuliahKode: lab.mataKuliahKode ?? '',
+            mataKuliahNama: lab.mataKuliahNama ?? '',
             latitude: String(lab.latitude),
             longitude: String(lab.longitude),
             radiusMeter: String(lab.radiusMeter),
+            gracePeriodMenit: String(lab.gracePeriodMenit ?? 0),
+            nominalDenda: String(lab.nominalDenda ?? 0),
           }
-        : FORM_KOSONG,
+        : { ...FORM_KOSONG },
     );
   };
 
@@ -110,17 +204,44 @@ function Isi() {
     <View style={styles.content}>
       <View style={styles.titleRow}>
         <View style={styles.flex}>
-          <ThemedText type="subtitle" style={styles.pageTitle}>Kelola Laboratorium</ThemedText>
+          <ThemedText type="subtitle" style={styles.pageTitle}>
+            Kelola Laboratorium
+          </ThemedText>
+
           <ThemedText themeColor="textSecondary" style={styles.small}>
-            Lokasi dan radius dipakai untuk validasi presensi
+            Kelola lokasi, presensi, dan pengaturan denda
           </ThemedText>
         </View>
-        <PrimaryButton label="+ Lab" onPress={() => bukaForm()} style={styles.addBtn} />
-      </View>
 
-      <Notice data={notice ?? (labs.error ? { tipe: 'err', teks: labs.error } : null)} />
+        <PrimaryButton
+          label="+ Lab"
+          onPress={() => bukaForm()}
+          style={styles.addBtn}
+        />
+      </View>
+      
+      <PrimaryButton
+        label="Bulk Insert / Impor CSV"
+        variant="primary"
+        onPress={() => router.push('/aslab/bulk-insert')}
+        style={styles.bulkBtn}
+      />
+
+      <Notice
+        data={
+          notice ??
+          (labs.error
+            ? { tipe: 'err', teks: labs.error }
+            : null)
+        }
+      />
+
       {labs.error && !notice ? (
-        <PrimaryButton label="Coba lagi" variant="outline" onPress={labs.retry} />
+        <PrimaryButton
+          label="Coba lagi"
+          variant="outline"
+          onPress={labs.retry}
+        />
       ) : null}
 
       {labs.loading ? (
@@ -131,20 +252,80 @@ function Isi() {
           keyExtractor={(l) => l.id}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
-            <EmptyState title="Belum ada laboratorium" message="Tekan + Lab untuk menambahkan laboratorium pertama." />
+            <EmptyState
+              title="Belum ada laboratorium"
+              message="Tekan + Lab untuk menambahkan laboratorium pertama."
+            />
           }
           renderItem={({ item }) => (
             <Card style={styles.card}>
-              <ThemedText type="smallBold" style={styles.cardTitle}>{item.nama} ({item.kode})</ThemedText>
-              {item.deskripsi ? (
-                <ThemedText themeColor="textSecondary" style={styles.small}>{item.deskripsi}</ThemedText>
-              ) : null}
-              <ThemedText themeColor="textSecondary" style={styles.small}>
-                {item.latitude.toFixed(6)}, {item.longitude.toFixed(6)} · radius {item.radiusMeter} m
+              <ThemedText type="smallBold" style={styles.cardTitle}>
+                {item.nama} ({item.kode})
               </ThemedText>
+
+              {item.deskripsi ? (
+                <ThemedText
+                  themeColor="textSecondary"
+                  style={styles.small}
+                >
+                  {item.deskripsi}
+                </ThemedText>
+              ) : null}
+
+              {item.lokasi ? (
+                <ThemedText style={styles.small}>
+                  Lokasi: {item.lokasi}
+                </ThemedText>
+              ) : null}
+
+              {item.mataKuliahNama ? (
+                <ThemedText style={styles.small}>
+                  Mata kuliah: {item.mataKuliahNama}
+                  {item.mataKuliahKode
+                    ? ` (${item.mataKuliahKode})`
+                    : ''}
+                </ThemedText>
+              ) : null}
+
+              <ThemedText
+                themeColor="textSecondary"
+                style={styles.small}
+              >
+                Koordinat: {item.latitude.toFixed(6)},{' '}
+                {item.longitude.toFixed(6)}
+              </ThemedText>
+
+              <ThemedText
+                themeColor="textSecondary"
+                style={styles.small}
+              >
+                Radius: {item.radiusMeter} m
+                {' · '}
+                Grace period: {item.gracePeriodMenit ?? 0} menit
+              </ThemedText>
+
+              <ThemedText
+                themeColor="textSecondary"
+                style={styles.small}
+              >
+                Denda: Rp
+                {(item.nominalDenda ?? 0).toLocaleString('id-ID')}
+              </ThemedText>
+
               <View style={styles.row}>
-                <PrimaryButton label="Ubah" variant="outline" style={styles.smallBtn} onPress={() => bukaForm(item)} />
-                <PrimaryButton label="Hapus" variant="danger" style={styles.smallBtn} onPress={() => setHapus(item)} />
+                <PrimaryButton
+                  label="Ubah"
+                  variant="outline"
+                  style={styles.smallBtn}
+                  onPress={() => bukaForm(item)}
+                />
+
+                <PrimaryButton
+                  label="Hapus"
+                  variant="danger"
+                  style={styles.smallBtn}
+                  onPress={() => setHapus(item)}
+                />
               </View>
             </Card>
           )}
@@ -156,15 +337,59 @@ function Isi() {
         title={form?.id ? 'Ubah Laboratorium' : 'Tambah Laboratorium'}
         error={formError}
         busy={busy}
-        onCancel={() => setForm(null)}
-        onSubmit={() => void simpan()}>
-        <InputField label="Nama" value={form?.nama ?? ''} placeholder="Lab Rekayasa Perangkat Lunak" onChangeText={set('nama')} />
-        <InputField label="Kode" value={form?.kode ?? ''} placeholder="LAB-RPL" autoCapitalize="characters" onChangeText={set('kode')} />
+        onCancel={() => {
+          setForm(null);
+          setAmbilLokasi(false);
+        }}
+        onSubmit={() => void simpan()}
+      >
+        <ThemedText type="smallBold">Informasi Laboratorium</ThemedText>
+
+        <InputField
+          label="Nama"
+          value={form?.nama ?? ''}
+          placeholder="Lab Rekayasa Perangkat Lunak"
+          onChangeText={set('nama')}
+        />
+
+        <InputField
+          label="Kode"
+          value={form?.kode ?? ''}
+          placeholder="LAB-RPL"
+          autoCapitalize="characters"
+          onChangeText={set('kode')}
+        />
+
         <InputField
           label="Deskripsi (opsional)"
           value={form?.deskripsi ?? ''}
           onChangeText={set('deskripsi')}
         />
+
+        <InputField
+          label="Lokasi gedung/ruang"
+          value={form?.lokasi ?? ''}
+          placeholder="Gedung C, Lantai 2"
+          onChangeText={set('lokasi')}
+        />
+
+        <ThemedText type="smallBold">Informasi Mata Kuliah</ThemedText>
+
+        <InputField
+          label="Kode mata kuliah"
+          value={form?.mataKuliahKode ?? ''}
+          placeholder="PRAK-101"
+          onChangeText={set('mataKuliahKode')}
+        />
+
+        <InputField
+          label="Nama mata kuliah"
+          value={form?.mataKuliahNama ?? ''}
+          placeholder="Praktikum Pemrograman"
+          onChangeText={set('mataKuliahNama')}
+        />
+
+        <ThemedText type="smallBold">Lokasi dan Presensi</ThemedText>
 
         <PrimaryButton
           label="Gunakan lokasi saya"
@@ -185,18 +410,48 @@ function Isi() {
           value={form?.latitude ?? ''}
           placeholder="-7.049"
           keyboardType="numeric"
-          helperText="-90 s.d. 90"
+          helperText="-90 sampai 90"
           onChangeText={set('latitude')}
         />
-        <InputField label="Longitude" value={form?.longitude ?? ''} placeholder="110.438" keyboardType="numeric"
-          helperText="-180 s.d. 180" onChangeText={set('longitude')} />
+
+        <InputField
+          label="Longitude"
+          value={form?.longitude ?? ''}
+          placeholder="110.438"
+          keyboardType="numeric"
+          helperText="-180 sampai 180"
+          onChangeText={set('longitude')}
+        />
+
         <InputField
           label="Radius presensi (meter)"
           value={form?.radiusMeter ?? ''}
           placeholder="100"
           keyboardType="numeric"
-          helperText="10 s.d. 500 meter"
+          helperText="10 sampai 500 meter"
           onChangeText={set('radiusMeter')}
+        />
+
+        <ThemedText type="smallBold">
+          Pengaturan Keterlambatan dan Denda
+        </ThemedText>
+
+        <InputField
+          label="Grace period (menit)"
+          value={form?.gracePeriodMenit ?? '0'}
+          placeholder="0"
+          keyboardType="numeric"
+          helperText="0 sampai 120 menit"
+          onChangeText={set('gracePeriodMenit')}
+        />
+
+        <InputField
+          label="Nominal denda (Rupiah)"
+          value={form?.nominalDenda ?? '0'}
+          placeholder="0"
+          keyboardType="numeric"
+          helperText="Masukkan nominal bilangan bulat, tanpa titik atau koma"
+          onChangeText={set('nominalDenda')}
         />
       </FormSheet>
 
@@ -220,7 +475,6 @@ type AmbilLokasiLabProps = {
 
 function AmbilLokasiLab({
   onLokasi,
-  onTutup,
 }: AmbilLokasiLabProps) {
   const {
     lokasi,
@@ -237,7 +491,10 @@ function AmbilLokasiLab({
     }
   }, [lokasi, onLokasi]);
 
-  if (statusIzin === 'ditolak' || statusIzin === 'ditolak-permanen') {
+  if (
+    statusIzin === 'ditolak' ||
+    statusIzin === 'ditolak-permanen'
+  ) {
     return (
       <PermissionNotice
         jenis="lokasi"
@@ -284,15 +541,48 @@ function AmbilLokasiLab({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { flex: 1, paddingHorizontal: Spacing.four },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: Spacing.three },
-  pageTitle: { fontSize: 22, lineHeight: 28 },
-  small: { fontSize: 13 },
-  addBtn: { paddingVertical: 10 },
-  locationBtn: { alignSelf: 'flex-start' },
-  list: { paddingBottom: Spacing.four, flexGrow: 1 },
-  card: { gap: 8 },
-  cardTitle: { fontSize: 16 },
-  row: { flexDirection: 'row', gap: 8 },
-  smallBtn: { flex: 1, paddingVertical: 9 },
+  content: {
+    flex: 1,
+    paddingHorizontal: Spacing.four,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: Spacing.three,
+  },
+  pageTitle: {
+    fontSize: 22,
+    lineHeight: 28,
+  },
+  small: {
+    fontSize: 13,
+  },
+  addBtn: {
+    paddingVertical: 10,
+  },
+  bulkBtn: {
+    marginBottom: Spacing.three,
+  },
+  locationBtn: {
+    alignSelf: 'flex-start',
+  },
+  list: {
+    paddingBottom: Spacing.four,
+    flexGrow: 1,
+  },
+  card: {
+    gap: 8,
+  },
+  cardTitle: {
+    fontSize: 16,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  smallBtn: {
+    flex: 1,
+    paddingVertical: 9,
+  },
 });

@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -8,14 +9,16 @@ import {
   View,
 } from 'react-native';
 
+import { Href, useRouter } from 'expo-router';
+
 import { useLaboratoriumList } from '@/hooks/use-laboratorium';
 import { useCurrentLocation } from '@/hooks/use-location';
+import { useTheme } from '@/hooks/use-theme';
 
 import type { SesiAktivitas } from '@/lib/lab-activity';
 import { getAktivitasLab } from '@/lib/lab-activity';
 
 import LabMapView from '@/components/maps/LabMapView';
-import { Href, useRouter } from 'expo-router';
 
 type LabMapsContentProps = {
   sesi: SesiAktivitas[];
@@ -33,7 +36,8 @@ export default function LabMapsContent({
   canManageLabs = false,
 }: LabMapsContentProps) {
   const router = useRouter();
-  // Mengambil data laboratorium dari Firestore.
+  const theme = useTheme();
+
   const {
     data: labs,
     loading: loadingLabs,
@@ -41,7 +45,6 @@ export default function LabMapsContent({
     retry: retryLabs,
   } = useLaboratoriumList();
 
-  // Mengambil dan memperbarui lokasi pengguna.
   const {
     lokasi,
     statusIzin,
@@ -51,10 +54,8 @@ export default function LabMapsContent({
     refresh,
   } = useCurrentLocation({ watch: true });
 
-  // Menyimpan laboratorium yang sedang dipilih.
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
 
-  // Memilih laboratorium pertama jika belum ada pilihan.
   useEffect(() => {
     if (labs.length === 0) {
       setSelectedLabId(null);
@@ -70,12 +71,10 @@ export default function LabMapsContent({
     }
   }, [labs, selectedLabId]);
 
-  // Mendapatkan data laboratorium yang dipilih.
   const selectedLab = labs.find(
     (lab) => lab.id === selectedLabId,
   ) ?? null;
 
-  // Mengambil aktivitas laboratorium yang dipilih.
   const aktivitas = selectedLab
     ? getAktivitasLab(selectedLab.id, sesi)
     : { berlangsung: null, berikutnya: null };
@@ -87,20 +86,45 @@ export default function LabMapsContent({
       }
     : null;
 
+  const cardStyle = {
+    backgroundColor: theme.backgroundElement,
+    borderColor: theme.border,
+  };
+
+  const textStyle = {
+    color: theme.text,
+  };
+
+  const infoStyle = {
+    color: theme.textSecondary,
+  };
+
+  const buttonStyle = {
+    backgroundColor: theme.primary,
+  };
+
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: '#000000' }}
-      contentContainerStyle={styles.container}
+      style={{
+        flex: 1,
+        backgroundColor: theme.background,
+      }}
+      contentContainerStyle={[
+        styles.container,
+        { backgroundColor: theme.background },
+      ]}
     >
-      <Text style={[styles.title, { color: '#FFFFFF' }]}>
+      <Text style={[styles.title, textStyle]}>
         Peta Laboratorium
       </Text>
-      <Text style={[styles.subtitle, { color: '#FFFFFF' }]}>
+
+      <Text style={[styles.subtitle, infoStyle]}>
         Lihat lokasi laboratorium dan informasi aktivitas praktikum.
       </Text>
+
       {canManageLabs && (
         <Pressable
-          style={styles.secondaryButton}
+          style={[styles.secondaryButton, buttonStyle]}
           onPress={() => router.push('/aslab/laboratorium' as Href)}
         >
           <Text style={styles.buttonText}>
@@ -110,17 +134,19 @@ export default function LabMapsContent({
       )}
 
       {/* Informasi lokasi pengguna */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Lokasi Saya</Text>
+      <View style={[styles.card, cardStyle]}>
+        <Text style={[styles.sectionTitle, textStyle]}>
+          Lokasi Saya
+        </Text>
 
         {loadingLokasi ? (
-          <ActivityIndicator />
+          <ActivityIndicator color={theme.primary} />
         ) : lokasi ? (
-          <Text style={styles.infoText}>
+          <Text style={[styles.infoText, infoStyle]}>
             Lokasi berhasil diperoleh.
           </Text>
         ) : (
-          <Text style={styles.errorText}>
+          <Text style={[styles.errorText, { color: theme.danger }]}>
             {statusIzin === 'ditolak' ||
             statusIzin === 'ditolak-permanen'
               ? 'Izin lokasi belum diberikan.'
@@ -130,26 +156,39 @@ export default function LabMapsContent({
           </Text>
         )}
 
-        <Pressable style={styles.secondaryButton} onPress={refresh}>
-          <Text style={styles.buttonText}>Perbarui Lokasi</Text>
+        <Pressable
+          style={[styles.secondaryButton, buttonStyle]}
+          onPress={refresh}
+        >
+          <Text style={styles.buttonText}>
+            Perbarui Lokasi
+          </Text>
         </Pressable>
       </View>
 
       {/* Status pengambilan data laboratorium */}
-      {loadingLabs && <ActivityIndicator />}
+      {loadingLabs && (
+        <ActivityIndicator color={theme.primary} />
+      )}
 
       {errorLabs && (
-        <View style={styles.card}>
-          <Text style={styles.errorText}>{errorLabs}</Text>
-          <Pressable style={styles.secondaryButton} onPress={retryLabs}>
+        <View style={[styles.card, cardStyle]}>
+          <Text style={[styles.errorText, { color: theme.danger }]}>
+            {errorLabs}
+          </Text>
+
+          <Pressable
+            style={[styles.secondaryButton, buttonStyle]}
+            onPress={retryLabs}
+          >
             <Text style={styles.buttonText}>Coba Lagi</Text>
           </Pressable>
         </View>
       )}
 
       {!loadingLabs && !errorLabs && labs.length === 0 && (
-        <View style={styles.card}>
-          <Text style={styles.infoText}>
+        <View style={[styles.card, cardStyle]}>
+          <Text style={[styles.infoText, infoStyle]}>
             Belum ada data laboratorium.
           </Text>
         </View>
@@ -166,8 +205,8 @@ export default function LabMapsContent({
           />
 
           {/* Daftar laboratorium */}
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>
+          <View style={[styles.card, cardStyle]}>
+            <Text style={[styles.sectionTitle, textStyle]}>
               Daftar Laboratorium
             </Text>
 
@@ -176,15 +215,26 @@ export default function LabMapsContent({
                 key={lab.id}
                 style={[
                   styles.labItem,
-                  selectedLabId === lab.id && styles.selectedLab,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  },
+                  selectedLabId === lab.id && {
+                    borderColor: theme.primary,
+                    backgroundColor: theme.backgroundSelected,
+                  },
                 ]}
                 onPress={() => setSelectedLabId(lab.id)}
               >
-                <Text style={styles.labName}>{lab.nama}</Text>
-                <Text style={styles.infoText}>
+                <Text style={[styles.labName, textStyle]}>
+                  {lab.nama}
+                </Text>
+
+                <Text style={[styles.infoText, infoStyle]}>
                   Kode: {lab.kode}
                 </Text>
-                <Text style={styles.infoText}>
+
+                <Text style={[styles.infoText, infoStyle]}>
                   Radius: {lab.radiusMeter} meter
                 </Text>
               </Pressable>
@@ -193,22 +243,25 @@ export default function LabMapsContent({
 
           {/* Informasi aktivitas laboratorium */}
           {selectedLab && (
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>
+            <View style={[styles.card, cardStyle]}>
+              <Text style={[styles.sectionTitle, textStyle]}>
                 Aktivitas Laboratorium
               </Text>
 
-              <Text style={styles.labName}>
+              <Text style={[styles.labName, textStyle]}>
                 {selectedLab.nama} ({selectedLab.kode})
               </Text>
 
               {loadingSesi ? (
-                <ActivityIndicator />
+                <ActivityIndicator color={theme.primary} />
               ) : errorSesi ? (
                 <>
-                  <Text style={styles.errorText}>{errorSesi}</Text>
+                  <Text style={[styles.errorText, { color: theme.danger }]}>
+                    {errorSesi}
+                  </Text>
+
                   <Pressable
-                    style={styles.secondaryButton}
+                    style={[styles.secondaryButton, buttonStyle]}
                     onPress={retrySesi}
                   >
                     <Text style={styles.buttonText}>Coba Lagi</Text>
@@ -216,26 +269,32 @@ export default function LabMapsContent({
                 </>
               ) : (
                 <>
-                  <Text style={styles.sectionSubtitle}>
+                  <Text style={[styles.sectionSubtitle, textStyle]}>
                     Sedang Berlangsung
                   </Text>
 
                   {aktivitas.berlangsung ? (
-                    <AktivitasItem sesi={aktivitas.berlangsung} />
+                    <AktivitasItem
+                      sesi={aktivitas.berlangsung}
+                      theme={theme}
+                    />
                   ) : (
-                    <Text style={styles.infoText}>
+                    <Text style={[styles.infoText, infoStyle]}>
                       Tidak ada praktikum yang sedang berlangsung.
                     </Text>
                   )}
 
-                  <Text style={styles.sectionSubtitle}>
+                  <Text style={[styles.sectionSubtitle, textStyle]}>
                     Aktivitas Berikutnya
                   </Text>
 
                   {aktivitas.berikutnya ? (
-                    <AktivitasItem sesi={aktivitas.berikutnya} />
+                    <AktivitasItem
+                      sesi={aktivitas.berikutnya}
+                      theme={theme}
+                    />
                   ) : (
-                    <Text style={styles.infoText}>
+                    <Text style={[styles.infoText, infoStyle]}>
                       Belum ada jadwal praktikum berikutnya.
                     </Text>
                   )}
@@ -249,22 +308,37 @@ export default function LabMapsContent({
   );
 }
 
-// Komponen kecil untuk menampilkan informasi satu sesi.
+// Komponen untuk menampilkan informasi satu sesi.
 function AktivitasItem({
   sesi,
+  theme,
 }: {
   sesi: SesiAktivitas;
+  theme: ReturnType<typeof useTheme>;
 }) {
   return (
-    <View style={styles.activityItem}>
-      <Text style={styles.labName}>{sesi.namaPraktikum}</Text>
-      <Text style={styles.infoText}>
+    <View
+      style={[
+        styles.activityItem,
+        {
+          backgroundColor: theme.surface,
+          borderColor: theme.border,
+        },
+      ]}
+    >
+      <Text style={[styles.labName, { color: theme.text }]}>
+        {sesi.namaPraktikum}
+      </Text>
+
+      <Text style={[styles.infoText, { color: theme.textSecondary }]}>
         Tanggal: {sesi.tanggal}
       </Text>
-      <Text style={styles.infoText}>
+
+      <Text style={[styles.infoText, { color: theme.textSecondary }]}>
         Waktu: {sesi.jamMulai} - {sesi.jamSelesai}
       </Text>
-      <Text style={styles.infoText}>
+
+      <Text style={[styles.infoText, { color: theme.textSecondary }]}>
         Ruang: {sesi.ruang}
       </Text>
     </View>
@@ -277,21 +351,18 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 32,
     gap: 16,
-    backgroundColor: '#000000',
   },
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#FFFFFF',
   },
   subtitle: {
     fontSize: 14,
-    color: '#FFFFFF',
   },
   card: {
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#fff',
+    borderWidth: 1,
     gap: 10,
   },
   sectionTitle: {
@@ -305,22 +376,15 @@ const styles = StyleSheet.create({
   },
   infoText: {
     fontSize: 14,
-    color: '#555',
   },
   errorText: {
     fontSize: 14,
-    color: '#dc2626',
   },
   labItem: {
     padding: 12,
     borderWidth: 1,
-    borderColor: '#ddd',
     borderRadius: 8,
     gap: 4,
-  },
-  selectedLab: {
-    borderColor: '#2563eb',
-    backgroundColor: '#eff6ff',
   },
   labName: {
     fontSize: 16,
@@ -328,18 +392,17 @@ const styles = StyleSheet.create({
   },
   activityItem: {
     padding: 12,
-    backgroundColor: '#f3f4f6',
+    borderWidth: 1,
     borderRadius: 8,
     gap: 4,
   },
   secondaryButton: {
     padding: 10,
-    backgroundColor: '#2563eb',
     borderRadius: 8,
     alignItems: 'center',
   },
   buttonText: {
-    color: '#fff',
+    color: '#FFFFFF',
     fontWeight: '600',
   },
 });
