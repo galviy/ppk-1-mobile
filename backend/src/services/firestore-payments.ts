@@ -24,6 +24,9 @@ export type TransaksiData = {
   tagihanId: string;
   uid: string;
   status: PaymentStatus;
+  nominal: number;
+  snapToken: string;
+  redirectUrl: string;
 };
 
 export type UserData = {
@@ -89,6 +92,36 @@ export async function getTransaksi(orderId: string): Promise<TransaksiData | nul
     tagihanId: String(d.tagihanId ?? ''),
     uid: String(d.uid ?? ''),
     status: status === 'success' || status === 'failed' ? status : 'pending',
+    nominal: toNumber(d.nominal),
+    snapToken: String(d.snapToken ?? ''),
+    redirectUrl: String(d.redirectUrl ?? ''),
+  };
+}
+
+export async function getPendingTransaksiByTagihan(
+  tagihanId: string,
+  uid: string,
+): Promise<TransaksiData | null> {
+  const snap = await firestore()
+    .collection('transaksi')
+    .where('tagihanId', '==', tagihanId)
+    .where('uid', '==', uid)
+    .where('status', '==', 'pending')
+    .limit(1)
+    .get();
+
+  if (snap.empty) return null;
+
+  const d = snap.docs[0].data();
+
+  return {
+    orderId: snap.docs[0].id,
+    tagihanId: String(d.tagihanId ?? ''),
+    uid: String(d.uid ?? ''),
+    status: 'pending',
+    nominal: toNumber(d.nominal),
+    snapToken: String(d.snapToken ?? ''),
+    redirectUrl: String(d.redirectUrl ?? ''),
   };
 }
 

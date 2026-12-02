@@ -85,6 +85,24 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/izin/$(id))
         && get(/databases/$(database)/documents/izin/$(id)).data.status == 'diterima';
     }
+    function presensiSetelah(sesiId, uid) {
+      return getAfter(/databases/$(database)/documents/sesi/$(sesiId)/presensi/$(uid)).data;
+    }
+    function asprakUbahSesiAman() {
+      let k = request.resource.data.diff(resource.data).affectedKeys();
+      let lama = resource.data.get('status', 'belum_dibuka');
+      let baru = request.resource.data.get('status', 'belum_dibuka');
+      let buka = lama == 'belum_dibuka' && baru == 'dibuka';
+      let tutup = lama == 'dibuka' && baru == 'ditutup';
+      return (lama == baru || buka || tutup)
+        && (!k.hasAny(['gracePeriodMenit', 'nominalDenda'])
+            || (buka
+                && request.resource.data.get('laboratoriumId', null) is string
+                && request.resource.data.gracePeriodMenit
+                     == labDok(request.resource.data.laboratoriumId).get('gracePeriodMenit', 15)
+                && request.resource.data.nominalDenda
+                     == labDok(request.resource.data.laboratoriumId).get('nominalDenda', 10000)));
+    }
 
     // ===== users =====
     match /users/{uid} {
@@ -164,7 +182,10 @@ service cloud.firestore {
           request.resource.data.kelasId,
           request.resource.data.get('laboratoriumId', null)
         );
-      allow update, delete: if isAslab()
+      allow update: if isAslab()
+        || (isAsprakSesi(resource.data.kelasId, resource.data.get('laboratoriumId', null))
+            && asprakUbahSesiAman());
+      allow delete: if isAslab()
         || isAsprakSesi(resource.data.kelasId, resource.data.get('laboratoriumId', null));
 
       match /presensi/{uid} {
@@ -262,7 +283,7 @@ service cloud.firestore {
           /databases/$(database)/documents/sesi/$(request.resource.data.sesiId)/presensi/$(request.auth.uid)
         );
 
-      allow update: if (isAslab() || isAsprakKelas(resource.data.kelasId))
+      allow update: if isAsprakKelas(resource.data.kelasId)
         && resource.data.status == 'menunggu'
         && request.resource.data.status in ['diterima', 'ditolak']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -313,7 +334,12 @@ service cloud.firestore {
         && request.resource.data.nominal is number
         && request.resource.data.nominal >= 0
         && request.resource.data.terlambatMenit is number
-        && request.resource.data.terlambatMenit > 0;
+        && request.resource.data.terlambatMenit > 0
+        && presensiSetelah(request.resource.data.sesiId, request.auth.uid).statusKehadiran == 'terlambat'
+        && presensiSetelah(request.resource.data.sesiId, request.auth.uid).terlambatMenit
+             == request.resource.data.terlambatMenit
+        && isPeserta(request.resource.data.kelasId)
+        && !izinDiterima(request.resource.data.sesiId, request.auth.uid);
 
       // Status pembayaran hanya boleh diubah backend (Admin SDK) setelah webhook sah.
       allow update, delete: if false;

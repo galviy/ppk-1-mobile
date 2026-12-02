@@ -9,6 +9,7 @@ import {
   getTransaksi,
   markTransaksiFailed,
   updateTransaksiSnap,
+  getPendingTransaksiByTagihan
 } from '../services/firestore-payments';
 import {
   MidtransError,
@@ -47,6 +48,24 @@ paymentsRouter.post('/create', requireAuth, async (req, res) => {
     }
     if (!Number.isFinite(tagihan.nominal) || tagihan.nominal <= 0) {
       res.status(400).json({ error: 'Nominal tagihan tidak valid.' });
+      return;
+    }
+
+    const transaksiLama = await getPendingTransaksiByTagihan(tagihanId, uid);
+
+    if (transaksiLama) {
+      if (transaksiLama.snapToken && transaksiLama.redirectUrl) {
+        res.json({
+          orderId: transaksiLama.orderId,
+          snapToken: transaksiLama.snapToken,
+          redirectUrl: transaksiLama.redirectUrl,
+        });
+        return;
+      }
+
+      res.status(409).json({
+        error: 'Transaksi sebelumnya masih diproses. Silakan coba lagi.',
+      });
       return;
     }
 

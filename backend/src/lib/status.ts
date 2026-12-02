@@ -6,6 +6,7 @@ export type PaymentStatus = 'pending' | 'success' | 'failed';
  * - pending / capture(challenge) -> pending
  * - deny / cancel / expire / failure -> failed
  */
+
 export function mapMidtransStatus(
   transactionStatus: string | undefined,
   fraudStatus?: string | undefined,
@@ -13,15 +14,24 @@ export function mapMidtransStatus(
   switch ((transactionStatus ?? '').toLowerCase()) {
     case 'settlement':
       return 'success';
-    case 'capture':
-      return (fraudStatus ?? '').toLowerCase() === 'challenge' ? 'pending' : 'success';
+
+    case 'capture': {
+      const fraud = (fraudStatus ?? '').toLowerCase();
+
+      if (fraud === 'accept') return 'success';
+      if (fraud === 'deny') return 'failed';
+      return 'pending';
+    }
+
     case 'pending':
       return 'pending';
+
     case 'deny':
     case 'cancel':
     case 'expire':
     case 'failure':
       return 'failed';
+
     default:
       return 'pending';
   }

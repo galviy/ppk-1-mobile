@@ -210,35 +210,42 @@ export default function LabMapsContent({
               Daftar Laboratorium
             </Text>
 
-            {labs.map((lab) => (
-              <Pressable
-                key={lab.id}
-                style={[
-                  styles.labItem,
-                  {
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
-                  },
-                  selectedLabId === lab.id && {
-                    borderColor: theme.primary,
-                    backgroundColor: theme.backgroundSelected,
-                  },
-                ]}
-                onPress={() => setSelectedLabId(lab.id)}
-              >
-                <Text style={[styles.labName, textStyle]}>
-                  {lab.nama}
-                </Text>
+            <ScrollView
+              style={styles.labList}
+              contentContainerStyle={styles.labListContent}
+              nestedScrollEnabled
+              showsVerticalScrollIndicator
+            >
+              {labs.map((lab) => (
+                <Pressable
+                  key={lab.id}
+                  style={[
+                    styles.labItem,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
+                    },
+                    selectedLabId === lab.id && {
+                      borderColor: theme.primary,
+                      backgroundColor: theme.backgroundSelected,
+                    },
+                  ]}
+                  onPress={() => setSelectedLabId(lab.id)}
+                >
+                  <Text style={[styles.labName, textStyle]}>
+                    {lab.nama}
+                  </Text>
 
-                <Text style={[styles.infoText, infoStyle]}>
-                  Kode: {lab.kode}
-                </Text>
+                  <Text style={[styles.infoText, infoStyle]}>
+                    Kode: {lab.kode}
+                  </Text>
 
-                <Text style={[styles.infoText, infoStyle]}>
-                  Radius: {lab.radiusMeter} meter
-                </Text>
-              </Pressable>
-            ))}
+                  <Text style={[styles.infoText, infoStyle]}>
+                    Radius: {lab.radiusMeter} meter
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
           </View>
 
           {/* Informasi aktivitas laboratorium */}
@@ -404,5 +411,12 @@ const styles = StyleSheet.create({
   buttonText: {
     color: '#FFFFFF',
     fontWeight: '600',
+  },
+  labList: {
+    maxHeight: 220,
+  },
+
+  labListContent: {
+    gap: 10,
   },
 });

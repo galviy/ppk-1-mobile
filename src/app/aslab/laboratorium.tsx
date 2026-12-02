@@ -21,6 +21,10 @@ import { useKelasAsisten } from '@/hooks/use-praktikum';
 import { useCurrentLocation } from '@/hooks/use-location';
 import { useAuth } from '@/context/AuthContext';
 
+import {
+  GRACE_PERIOD_BAWAAN_MENIT,
+  NOMINAL_DENDA_BAWAAN,
+} from '@/lib/keterlambatan';
 import { pesanError } from '@/lib/validasi';
 import { parseInputLab } from '@/lib/validasi-lab';
 import { hapusLab, tambahLab, ubahLab } from '@/services/laboratorium';
@@ -45,8 +49,8 @@ const FORM_KOSONG: FormState = {
   latitude: '',
   longitude: '',
   radiusMeter: '100',
-  gracePeriodMenit: '0',
-  nominalDenda: '0',
+  gracePeriodMenit: String(GRACE_PERIOD_BAWAAN_MENIT),
+  nominalDenda: String(NOMINAL_DENDA_BAWAAN),
   kelasIds: [],
 };
 
@@ -206,8 +210,12 @@ function Isi() {
             latitude: String(lab.latitude),
             longitude: String(lab.longitude),
             radiusMeter: String(lab.radiusMeter),
-            gracePeriodMenit: String(lab.gracePeriodMenit ?? 0),
-            nominalDenda: String(lab.nominalDenda ?? 0),
+            gracePeriodMenit: String(
+              lab.gracePeriodMenit ?? GRACE_PERIOD_BAWAAN_MENIT
+            ),
+            nominalDenda: String(
+              lab.nominalDenda ?? NOMINAL_DENDA_BAWAAN
+            ),
 
             // Mengambil kelas yang sudah terhubung ke lab ini
             kelasIds: kelas.data
@@ -266,7 +274,7 @@ function Isi() {
         <LoadingRow />
       ) : (
         <FlatList
-          data={labs.data}
+          data={labs.data.filter((l) => !l.aslabUid || l.aslabUid === user?.uid)}
           keyExtractor={(l) => l.id}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
@@ -527,8 +535,8 @@ function Isi() {
 
         <InputField
           label="Grace period (menit)"
-          value={form?.gracePeriodMenit ?? '0'}
-          placeholder="0"
+          value={form?.gracePeriodMenit ?? String(GRACE_PERIOD_BAWAAN_MENIT)}
+          placeholder={String(GRACE_PERIOD_BAWAAN_MENIT)}
           keyboardType="numeric"
           helperText="0 sampai 120 menit"
           onChangeText={set('gracePeriodMenit')}
@@ -536,8 +544,8 @@ function Isi() {
 
         <InputField
           label="Nominal denda (Rupiah)"
-          value={form?.nominalDenda ?? '0'}
-          placeholder="0"
+          value={form?.nominalDenda ?? String(NOMINAL_DENDA_BAWAAN)}
+          placeholder={String(NOMINAL_DENDA_BAWAAN)}
           keyboardType="numeric"
           helperText="Masukkan nominal bilangan bulat, tanpa titik atau koma"
           onChangeText={set('nominalDenda')}
