@@ -16,6 +16,7 @@ import { useIzinSaya } from '@/hooks/use-izin';
 import { useJadwalPraktikan, usePresensiSaya, useTagihanSaya } from '@/hooks/use-praktikum';
 import { jamDetik, tanggalPendek } from '@/lib/format';
 import { formatRupiah } from '@/lib/keterlambatan';
+import { useTheme } from '../../hooks/use-theme';
 
 const LABEL_DENDA: Record<StatusPembayaran, string> = {
   unpaid: 'Belum dibayar',
@@ -33,6 +34,7 @@ export default function PraktikanRiwayatScreen() {
 }
 
 function Isi({ profil }: { profil: Profil }) {
+  const theme = useTheme();
   const jadwal = useJadwalPraktikan(profil.uid);
   const hadir = usePresensiSaya(jadwal.sesi.map((s) => s.id), profil.uid);
   const izin = useIzinSaya(profil.uid);
@@ -96,7 +98,7 @@ function Isi({ profil }: { profil: Profil }) {
                   {terlambat ? ` • terlambat ${p.terlambatMenit ?? 0} menit` : ''}
                 </ThemedText>
                 {terlambat ? (
-                  <ThemedText style={styles.denda}>
+                  <ThemedText style={[styles.denda, { color: theme.warning }]}>
                     {t ? `Denda ${formatRupiah(t.nominal)} — ${LABEL_DENDA[t.statusPembayaran]}` : 'Denda: tagihan belum tersedia'}
                   </ThemedText>
                 ) : null}
@@ -121,5 +123,5 @@ const styles = StyleSheet.create({
   small: { fontSize: 13 },
   list: { paddingBottom: Spacing.four, flexGrow: 1, gap: 8 },
   card: { gap: 4 },
-  denda: { fontSize: 13, fontWeight: '600', color: '#B45309' },
+  denda: { fontSize: 13, fontWeight: '600' },
 });

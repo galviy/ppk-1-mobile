@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,6 +15,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
 import { ScreenShell } from '@/components/screen-shell';
+import { ThemedText } from '@/components/themed-text';
+import { PrimaryButton } from '@/components/ui/primary-button';
 import type { InputLab } from '@/data/lab-types';
 import { useKelasAsisten } from '@/hooks/use-praktikum';
 import { useLaboratoriumList } from '@/hooks/use-laboratorium';
@@ -102,6 +105,7 @@ function barisBaru(
 const pesanError = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function AslabBulkInsertScreen() {
+  const router = useRouter();
   const theme = useTheme();
   const labs = useLaboratoriumList();
   const kelas = useKelasAsisten();
@@ -386,8 +390,11 @@ export default function AslabBulkInsertScreen() {
   ];
 
   return (
-    <ScreenShell>
+<ScreenShell safeBottom>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <ThemedText type="linkPrimary">← Kembali</ThemedText>
+        </Pressable>
         <Text style={[styles.title, { color: theme.text }]}>Bulk / Single Insert</Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Tiga jenis data dipisah. Setiap baris dapat diterima, ditolak, diperbaiki, atau

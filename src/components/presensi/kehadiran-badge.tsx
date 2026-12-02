@@ -3,25 +3,58 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useTheme } from '../../hooks/use-theme';
+
 export type JenisKehadiran = 'tepat_waktu' | 'terlambat' | 'excused_absence' | 'belum_hadir';
 
-const GAYA: Record<JenisKehadiran, { label: string; bg: string; fg: string }> = {
-  tepat_waktu: { label: 'Hadir (Tepat Waktu)', bg: '#DCFCE7', fg: '#15803D' },
-  terlambat: { label: 'Hadir (Terlambat)', bg: '#FEF3C7', fg: '#B45309' },
-  excused_absence: { label: 'Tidak Hadir (Izin)', bg: '#DBEAFE', fg: '#1D4ED8' },
-  belum_hadir: { label: 'Belum Hadir', bg: '#E2E8F0', fg: '#475569' },
-};
-
 export function KehadiranBadge({ jenis }: { jenis: JenisKehadiran }) {
-  const g = GAYA[jenis];
+  const theme = useTheme();
+  const palette: Record<JenisKehadiran, { label: string; bg: string; border: string; fg: string }> = {
+    tepat_waktu: {
+      label: 'Hadir (Tepat Waktu)',
+      bg: theme.successBg,
+      border: theme.successBorder,
+      fg: theme.successText,
+    },
+    terlambat: {
+      label: 'Hadir (Terlambat)',
+      bg: theme.warningBg,
+      border: theme.warningBorder,
+      fg: theme.warningText,
+    },
+    excused_absence: {
+      label: 'Tidak Hadir (Izin)',
+      bg: theme.infoBg,
+      border: theme.infoBorder,
+      fg: theme.infoText,
+    },
+    belum_hadir: {
+      label: 'Belum Hadir',
+      bg: theme.neutralBg,
+      border: theme.neutralBorder,
+      fg: theme.neutralText,
+    },
+  };
+  const g = palette[jenis];
   return (
-    <View style={[styles.badge, { backgroundColor: g.bg }]}>
+    <View style={[styles.badge, { backgroundColor: g.bg, borderColor: g.border }]}>
+      <View style={[styles.dot, { backgroundColor: g.fg }]} />
       <Text style={[styles.text, { color: g.fg }]}>{g.label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' },
-  text: { fontSize: 12, fontWeight: '700' },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 9999,
+    borderWidth: 1,
+    gap: 6,
+  },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  text: { fontSize: 12, fontWeight: '600' },
 });

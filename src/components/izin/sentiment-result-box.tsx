@@ -33,7 +33,7 @@ export function SentimentResultBox({ sentiment, loading = false }: Props) {
 
       {loading ? (
         <View style={styles.row}>
-          <ActivityIndicator size="small" />
+          <ActivityIndicator size="small" color={theme.primary} />
           <Text style={[styles.body, { color: theme.textSecondary }]}>Menganalisis alasan…</Text>
         </View>
       ) : message ? (
@@ -41,8 +41,15 @@ export function SentimentResultBox({ sentiment, loading = false }: Props) {
       ) : (
         <View style={styles.row}>
           <Text style={[styles.body, { color: theme.textSecondary }]}>Hasil model:</Text>
-          <View style={styles.chip}>
-            <Text style={styles.chipText}>
+          <View
+            style={[
+              styles.chip,
+              {
+                backgroundColor: theme.secondaryBg,
+                borderColor: theme.borderSubtle,
+              },
+            ]}>
+            <Text style={[styles.chipText, { color: theme.secondaryText }]}>
               {sentiment?.label ? SENTIMENT_LABEL[sentiment.label] : '-'}
             </Text>
           </View>
@@ -66,8 +73,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 9999,
-    backgroundColor: '#E2E8F0',
+    borderWidth: 1,
   },
-  chipText: { fontSize: 12, fontWeight: '600', color: '#334155' },
+  chipText: { fontSize: 12, fontWeight: '600' },
   disclaimer: { fontSize: 11, lineHeight: 16 },
 });

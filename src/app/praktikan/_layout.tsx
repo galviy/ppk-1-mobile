@@ -77,8 +77,8 @@ export default function PraktikanTabsLayout() {
       <Tabs.Screen
         name="pembayaran"
         options={{
-          title: 'Pembayaran',
-          tabBarLabel: 'Pembayaran',
+          title: 'Tagihan Denda',
+          tabBarLabel: 'Tagihan',
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
               name={focused ? 'wallet' : 'wallet-outline'}

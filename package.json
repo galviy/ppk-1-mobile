@@ -51,7 +51,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "node --test tests/ai tests/lib",
+    "test": "node --test \"tests/ai/*.test.mjs\" \"tests/lib/*.test.mjs\"",
     "test:rules": "npx firebase-tools emulators:exec --only firestore --project ppk-kel2-2026 \"node --test tests/rules\"",
     "deploy:rules": "npx firebase-tools deploy --only firestore:rules"
   },

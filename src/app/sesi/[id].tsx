@@ -26,7 +26,7 @@ function Baris({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function DetailSesiScreen() {
-  return <ScreenShell>{(p) => <Isi peran={p.role} />}</ScreenShell>;
+  return <ScreenShell safeBottom>{(p) => <Isi peran={p.role} />}</ScreenShell>;
 }
 
 function Isi({ peran }: { peran: Peran }) {
@@ -42,7 +42,7 @@ function Isi({ peran }: { peran: Peran }) {
     <View style={styles.container}>
       <Stack.Screen options={{ title: 'Detail Sesi' }} />
       <Pressable onPress={() => router.back()}>
-        <ThemedText type="smallBold" style={styles.back}>← Kembali</ThemedText>
+        <ThemedText type="linkPrimary">← Kembali</ThemedText>
       </Pressable>
       <Notice
         data={notice ?? (error ? { tipe: 'err', teks: error } : null)}
@@ -86,7 +86,6 @@ function Isi({ peran }: { peran: Peran }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, gap: 16 },
-  back: { color: '#2563EB' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
   label: { fontSize: 14 },
   value: { fontSize: 14, fontWeight: '500', flexShrink: 1, textAlign: 'right', marginLeft: 16 },

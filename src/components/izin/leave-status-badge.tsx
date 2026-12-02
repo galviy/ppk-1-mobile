@@ -2,15 +2,16 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { STATUS_IZIN_LABEL, type StatusIzin } from '@/data/izin-types';
-
-const PALETTE: Record<StatusIzin, { bg: string; border: string; fg: string }> = {
-  menunggu: { bg: '#FEF3C7', border: '#FDE68A', fg: '#B45309' },
-  diterima: { bg: '#DCFCE7', border: '#86EFAC', fg: '#15803D' },
-  ditolak: { bg: '#FEE2E2', border: '#FCA5A5', fg: '#B91C1C' },
-};
+import { useTheme } from '../../hooks/use-theme';
 
 export function LeaveStatusBadge({ status }: { status: StatusIzin }) {
-  const c = PALETTE[status];
+  const theme = useTheme();
+  const palette: Record<StatusIzin, { bg: string; border: string; fg: string }> = {
+    menunggu: { bg: theme.warningBg, border: theme.warningBorder, fg: theme.warningText },
+    diterima: { bg: theme.successBg, border: theme.successBorder, fg: theme.successText },
+    ditolak: { bg: theme.dangerBg, border: theme.dangerBorder, fg: theme.dangerText },
+  };
+  const c = palette[status];
   return (
     <View style={[styles.badge, { backgroundColor: c.bg, borderColor: c.border }]}>
       <View style={[styles.dot, { backgroundColor: c.fg }]} />

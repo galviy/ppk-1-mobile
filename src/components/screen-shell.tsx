@@ -10,9 +10,12 @@ import { useAuth } from '../context/AuthContext';
 import type { Profil } from '../data/models';
 import { normalizeRole } from '../data/types';
 
-type Props = { children: React.ReactNode | ((profil: Profil) => React.ReactNode) };
+type Props = {
+  children: React.ReactNode | ((profil: Profil) => React.ReactNode);
+  safeBottom?: boolean;
+};
 
-export function ScreenShell({ children }: Props) {
+export function ScreenShell({ children, safeBottom = false }: Props) {
   const { user } = useAuth();
   const profil: Profil | null = user
     ? {
@@ -26,7 +29,7 @@ export function ScreenShell({ children }: Props) {
 
   return (
     <ThemedView style={styles.flex}>
-      <SafeAreaView style={styles.flex} edges={['top']}>
+      <SafeAreaView style={styles.flex} edges={safeBottom ? ['top', 'bottom'] : ['top']}>
         <RoleHeader />
         {profil ? (typeof children === 'function' ? children(profil) : children) : null}
       </SafeAreaView>

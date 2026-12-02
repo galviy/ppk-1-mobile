@@ -116,7 +116,13 @@ export function LeaveRequestForm({
             <View style={styles.sessionHeader}>
               <Text style={[styles.sessionTitle, { color: theme.text }]}>{s.namaPraktikum}</Text>
               {!check.eligible && check.reason ? (
-                <Text style={styles.ineligibleBadge}>{check.reason}</Text>
+                <Text
+                  style={[
+                    styles.ineligibleBadge,
+                    { color: theme.neutralText, backgroundColor: theme.neutralBg },
+                  ]}>
+                  {check.reason}
+                </Text>
               ) : null}
             </View>
             <Text style={[styles.sessionMeta, { color: theme.textSecondary }]}>
@@ -125,7 +131,7 @@ export function LeaveRequestForm({
           </Card>
         );
       })}
-      {errors.session ? <Text style={styles.error}>{errors.session}</Text> : null}
+      {errors.session ? <Text style={[styles.error, { color: theme.danger }]}>{errors.session}</Text> : null}
 
       <Text style={[styles.label, { color: theme.text, marginTop: 12 }]}>Alasan ketidakhadiran</Text>
       <TextInput
@@ -145,12 +151,12 @@ export function LeaveRequestForm({
           {
             color: theme.text,
             backgroundColor: theme.backgroundElement,
-            borderColor: errors.reason ? '#DC2626' : 'transparent',
+            borderColor: errors.reason ? theme.danger : 'transparent',
           },
         ]}
       />
       <View style={styles.inputFooter}>
-        {errors.reason ? <Text style={styles.error}>{errors.reason}</Text> : <View />}
+        {errors.reason ? <Text style={[styles.error, { color: theme.danger }]}>{errors.reason}</Text> : <View />}
         <Text style={[styles.counter, { color: theme.textSecondary }]}>
           {alasan.length}/{REASON_MAX_LENGTH}
         </Text>
@@ -184,8 +190,6 @@ const styles = StyleSheet.create({
   ineligibleBadge: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
-    backgroundColor: '#E2E8F0',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
@@ -207,5 +211,5 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   counter: { fontSize: 11 },
-  error: { color: '#DC2626', fontSize: 12 },
+  error: { fontSize: 12 },
 });

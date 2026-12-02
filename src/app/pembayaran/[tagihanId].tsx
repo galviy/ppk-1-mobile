@@ -23,7 +23,7 @@ export default function PembayaranDetailScreen() {
   const params = useLocalSearchParams<{ tagihanId?: string | string[] }>();
   const tagihanId = Array.isArray(params.tagihanId) ? params.tagihanId[0] : params.tagihanId;
   return (
-    <ScreenShell>
+    <ScreenShell safeBottom>
       {(profil) => <Isi profil={profil} tagihanId={tagihanId ?? null} />}
     </ScreenShell>
   );

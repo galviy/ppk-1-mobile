@@ -30,10 +30,11 @@ import { formatRupiah } from '@/lib/keterlambatan';
 import { DuplikatError, pesanError } from '@/lib/validasi';
 import { classifyDeviceError } from '@/lib/device-errors';
 import { catatPresensi } from '@/services/praktikum';
+import { useTheme } from '../../hooks/use-theme';
 
 export default function PresensiScreen() {
   return (
-    <ScreenShell>
+    <ScreenShell safeBottom>
       {(p) =>
         p.role === 'praktikan' ? (
           <Isi profil={p} />
@@ -46,6 +47,7 @@ export default function PresensiScreen() {
 }
 
 function Isi({ profil }: { profil: Profil }) {
+  const theme = useTheme();
   const { sesiId } = useLocalSearchParams<{ sesiId: string }>();
   const sesi = useSesiDetail(sesiId ?? null);
   const kelas = useKelasDetail(sesi.data?.kelasId ?? null);
@@ -119,7 +121,7 @@ function Isi({ profil }: { profil: Profil }) {
     <ScrollView contentContainerStyle={styles.container}>
       <Stack.Screen options={{ title: 'Presensi' }} />
       <Pressable onPress={() => router.back()}>
-        <ThemedText type="smallBold" style={styles.back}>← Kembali</ThemedText>
+        <ThemedText type="linkPrimary">← Kembali</ThemedText>
       </Pressable>
 
       <Notice
@@ -154,15 +156,15 @@ function Isi({ profil }: { profil: Profil }) {
           {!entri ? <InfoToleransi sesi={sesi.data} lab={lab.data} now={now} /> : null}
 
           {entri ? (
-            <Card style={styles.sukses}>
-              <ThemedText style={styles.suksesJudul}>✓ Presensi tercatat</ThemedText>
-              <ThemedText type="small" style={styles.suksesTeks}>
+            <Card style={[styles.sukses, { backgroundColor: theme.successBg, borderColor: theme.successBorder }]}>
+              <ThemedText style={[styles.suksesJudul, { color: theme.successText }]}>✓ Presensi tercatat</ThemedText>
+              <ThemedText type="small" style={{ color: theme.successText }}>
                 Hadir pukul {entri.waktu ? jamDetik(entri.waktu) : '…'}
                 {entri.jarakMeter != null ? ` • ${Math.round(entri.jarakMeter)} m dari laboratorium` : ''}
               </ThemedText>
               <KehadiranBadge jenis={entri.statusKehadiran === 'terlambat' ? 'terlambat' : 'tepat_waktu'} />
               {entri.statusKehadiran === 'terlambat' ? (
-                <ThemedText type="small" style={styles.suksesTeks}>
+                <ThemedText type="small" style={{ color: theme.successText }}>
                   Terlambat {entri.terlambatMenit ?? 0} menit dari batas toleransi. Tagihan denda dapat dilihat di menu Tagihan.
                 </ThemedText>
               ) : null}
@@ -230,12 +232,10 @@ function Isi({ profil }: { profil: Profil }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: { padding: 16, gap: 12 },
-  back: { color: '#2563EB' },
   card: { gap: 4 },
   rowTop: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   judul: { fontSize: 16 },
   kecil: { fontSize: 13 },
-  sukses: { backgroundColor: '#DCFCE7', borderColor: '#86EFAC', gap: 2 },
-  suksesJudul: { color: '#15803D', fontWeight: '700', fontSize: 16 },
-  suksesTeks: { color: '#15803D' },
+  sukses: { gap: 2 },
+  suksesJudul: { fontWeight: '700', fontSize: 16 },
 });

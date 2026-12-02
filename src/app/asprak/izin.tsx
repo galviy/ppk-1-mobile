@@ -15,6 +15,7 @@ import type { Sesi } from '@/data/models';
 import { useAuth } from '@/context/AuthContext';
 import { useIzinAsprak } from '@/hooks/use-izin';
 import { useSesiAsprak } from '@/hooks/use-praktikum';
+import { useTheme } from '../../hooks/use-theme';
 
 type FilterStatus = 'semua' | StatusIzin;
 
@@ -30,6 +31,7 @@ export default function AsprakIzinScreen() {
 }
 
 function Isi() {
+  const theme = useTheme();
   const { user } = useAuth();
   const asprak = useSesiAsprak(user?.uid ?? null);
   const sesi = { data: asprak.sesi, loading: asprak.loading, error: asprak.error, retry: asprak.retry };
@@ -98,8 +100,8 @@ function Isi() {
               <Pressable
                 key={f.key}
                 onPress={() => setFilter(f.key)}
-                style={[styles.chip, aktif && styles.chipActive]}>
-                <Text style={[styles.chipText, aktif && styles.chipTextActive]}>
+                style={[styles.chip, { backgroundColor: aktif ? theme.primary : theme.secondaryBg }]}>
+                <Text style={[styles.chipText, { color: aktif ? theme.onPrimary : theme.secondaryText }]}>
                   {f.label} ({jumlahPerStatus[f.key]})
                 </Text>
               </Pressable>
@@ -159,10 +161,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: '#F1F5F9',
   },
-  chipActive: { backgroundColor: '#2563EB' },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#475569' },
-  chipTextActive: { color: '#FFFFFF' },
+  chipText: { fontSize: 13, fontWeight: '600' },
   list: { paddingBottom: Spacing.four, flexGrow: 1 },
 });

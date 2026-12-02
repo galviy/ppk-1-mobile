@@ -20,6 +20,7 @@ import { useIzinSesi } from '@/hooks/use-izin';
 import { usePeserta, usePresensiSesi, useSesiAsprak, useTagihanSesi } from '@/hooks/use-praktikum';
 import { jamDetik } from '@/lib/format';
 import { formatRupiah } from '@/lib/keterlambatan';
+import { useTheme } from '../../hooks/use-theme';
 
 const LABEL_DENDA: Record<StatusPembayaran, string> = {
   unpaid: 'Belum dibayar',
@@ -38,6 +39,7 @@ export default function AsprakRekapScreen() {
 }
 
 function Isi() {
+  const theme = useTheme();
   const { user } = useAuth();
   const params = useLocalSearchParams<{ sesiId?: string }>();
   const asprak = useSesiAsprak(user?.uid ?? null);
@@ -98,8 +100,18 @@ function Isi() {
                 const aktif = s.id === sesi.id;
                 const nk = asprak.kelas.find((k) => k.id === s.kelasId)?.nama ?? '—';
                 return (
-                  <Pressable key={s.id} onPress={() => router.setParams({ sesiId: s.id })} style={[styles.chip, aktif && styles.chipActive]}>
-                    <Text style={[styles.chipText, aktif && styles.chipTextActive]}>
+                  <Pressable
+                    key={s.id}
+                    onPress={() => router.setParams({ sesiId: s.id })}
+                    style={[
+                      styles.chip,
+                      { backgroundColor: aktif ? theme.primary : theme.secondaryBg },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: aktif ? theme.onPrimary : theme.secondaryText },
+                      ]}>
                       {s.namaPraktikum.split(' — ')[0]} • {nk}
                     </Text>
                   </Pressable>
@@ -124,16 +136,16 @@ function Isi() {
                   <StatusBadge status={sesi.status} />
                 </View>
                 <View style={styles.tiles}>
-                  <Tile angka={hitung.tepatWaktu} label="Tepat waktu" warna="#15803D" />
-                  <Tile angka={hitung.terlambat} label="Terlambat" warna="#B45309" />
-                  <Tile angka={hitung.izin} label="Izin" warna="#1D4ED8" />
-                  <Tile angka={hitung.belum} label="Belum hadir" warna="#475569" />
+                  <Tile angka={hitung.tepatWaktu} label="Tepat waktu" warna={theme.success} />
+                  <Tile angka={hitung.terlambat} label="Terlambat" warna={theme.warning} />
+                  <Tile angka={hitung.izin} label="Izin" warna={theme.info} />
+                  <Tile angka={hitung.belum} label="Belum hadir" warna={theme.textSecondary} />
                 </View>
                 <ThemedText themeColor="textSecondary" style={styles.small}>
                   {presensi.loading ? '…' : `${presensi.data.length}/${hitung.total} praktikan sudah presensi`}
                 </ThemedText>
                 {tagihan.error ? (
-                  <ThemedText style={styles.peringatan}>Status denda belum dapat dimuat: {tagihan.error}</ThemedText>
+                  <ThemedText style={[styles.peringatan, { color: theme.warning }]}>Status denda belum dapat dimuat: {tagihan.error}</ThemedText>
                 ) : null}
               </Card>
             }
@@ -162,6 +174,7 @@ function Tile({ angka, label, warna }: { angka: number; label: string; warna: st
 }
 
 function KartuBaris({ baris }: { baris: Baris }) {
+  const theme = useTheme();
   if (baris.jenis === 'hadir') {
     const { presensi: p, tagihan: t } = baris;
     const terlambat = p.statusKehadiran === 'terlambat';
@@ -175,7 +188,7 @@ function KartuBaris({ baris }: { baris: Baris }) {
           {terlambat ? ` • terlambat ${p.terlambatMenit ?? 0} menit` : ''}
         </ThemedText>
         {terlambat ? (
-          <ThemedText style={styles.denda}>
+          <ThemedText style={[styles.denda, { color: theme.warning }]}>
             {t ? `Denda ${formatRupiah(t.nominal)} — ${LABEL_DENDA[t.statusPembayaran]}` : 'Denda: tagihan belum tersedia'}
           </ThemedText>
         ) : null}
@@ -207,10 +220,8 @@ const styles = StyleSheet.create({
   pageTitle: { fontSize: 22, lineHeight: 28, paddingVertical: Spacing.three },
   small: { fontSize: 13 },
   chipRow: { gap: 8, paddingBottom: Spacing.three },
-  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: '#F1F5F9' },
-  chipActive: { backgroundColor: '#2563EB' },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#475569' },
-  chipTextActive: { color: '#FFFFFF' },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },
+  chipText: { fontSize: 13, fontWeight: '600' },
   list: { paddingBottom: Spacing.four, flexGrow: 1, gap: 8 },
   summary: { gap: 8, marginBottom: Spacing.two },
   summaryTop: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
@@ -218,7 +229,7 @@ const styles = StyleSheet.create({
   tile: { flex: 1, alignItems: 'center', paddingVertical: 6 },
   tileAngka: { fontSize: 24, fontWeight: '700', lineHeight: 30 },
   tileLabel: { fontSize: 11 },
-  peringatan: { color: '#B45309', fontSize: 12 },
+  peringatan: { fontSize: 12 },
   entry: { gap: 4 },
-  denda: { fontSize: 13, fontWeight: '600', color: '#B45309' },
+  denda: { fontSize: 13, fontWeight: '600' },
 });
