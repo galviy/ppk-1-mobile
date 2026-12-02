@@ -7,7 +7,7 @@ export type LokasiInput = Koordinat & { akurasiMeter: number | null; mocked?: bo
 export type LabGeo = Koordinat & { radiusMeter: number };
 
 /** Presensi ditolak bila akurasi GPS lebih buruk dari ini (usulan, final disepakati dengan P4). */
-export const AKURASI_MAKS_METER = 100;
+export const AKURASI_MAKS_METER = 200;
 
 const R_BUMI_METER = 6_371_000;
 const rad = (derajat: number) => (derajat * Math.PI) / 180;

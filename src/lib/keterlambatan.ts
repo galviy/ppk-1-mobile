@@ -86,3 +86,5 @@ export function kebijakanDariLab(lab: { gracePeriodMenit?: unknown; nominalDenda
     nominalDenda: typeof d === 'number' && Number.isFinite(d) && d >= 0 ? Math.round(d) : NOMINAL_DENDA_BAWAAN,
   };
 }
+
+
