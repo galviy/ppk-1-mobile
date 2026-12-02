@@ -1,6 +1,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
 import { FormSheet } from '@/components/form-sheet';
 import { LoadingRow, Notice, type NoticeData } from '@/components/notice';
@@ -16,12 +17,13 @@ import { PermissionNotice } from '@/components/device/PermissionNotice';
 import { Spacing } from '@/constants/theme';
 import type { FormLab, Laboratorium } from '@/data/lab-types';
 import { useLaboratoriumList } from '@/hooks/use-laboratorium';
+import { useKelasAsisten } from '@/hooks/use-praktikum';
 import { useCurrentLocation } from '@/hooks/use-location';
+import { useAuth } from '@/context/AuthContext';
+
 import { pesanError } from '@/lib/validasi';
 import { parseInputLab } from '@/lib/validasi-lab';
 import { hapusLab, tambahLab, ubahLab } from '@/services/laboratorium';
-import { useAuth } from '@/context/AuthContext';
-import { useRouter } from 'expo-router';
 
 type FormState = FormLab & {
   id?: string;
@@ -30,6 +32,7 @@ type FormState = FormLab & {
   mataKuliahNama: string;
   gracePeriodMenit: string;
   nominalDenda: string;
+  kelasIds: string[];
 };
 
 const FORM_KOSONG: FormState = {
@@ -44,6 +47,7 @@ const FORM_KOSONG: FormState = {
   radiusMeter: '100',
   gracePeriodMenit: '0',
   nominalDenda: '0',
+  kelasIds: [],
 };
 
 export default function AslabLaboratoriumScreen() {
@@ -53,6 +57,7 @@ export default function AslabLaboratoriumScreen() {
 function Isi() {
   const router = useRouter();
   const labs = useLaboratoriumList();
+  const kelas = useKelasAsisten();
   const { user, firebaseUser } = useAuth();
 
   const [form, setForm] = useState<FormState | null>(null);
@@ -123,7 +128,7 @@ function Isi() {
       return;
     }
 
-    // Gabungkan seluruh field untuk dikirim ke service
+    // Data laboratorium
     const data = {
       ...input,
       lokasi: form.lokasi.trim(),
@@ -137,9 +142,9 @@ function Isi() {
 
     try {
       if (form.id) {
-        await ubahLab(form.id, data);
+        await ubahLab(form.id, data, form.kelasIds);
       } else {
-        await tambahLab(data);
+        await tambahLab(data, form.kelasIds);
       }
 
       setForm(null);
@@ -180,6 +185,14 @@ function Isi() {
     setFormError(null);
     setAmbilLokasi(false);
 
+    if (lab && kelas.loading) {
+      setNotice({
+        tipe: 'err',
+        teks: 'Tunggu sampai daftar kelas selesai dimuat.',
+      });
+      return;
+    }
+
     setForm(
       lab
         ? {
@@ -195,6 +208,11 @@ function Isi() {
             radiusMeter: String(lab.radiusMeter),
             gracePeriodMenit: String(lab.gracePeriodMenit ?? 0),
             nominalDenda: String(lab.nominalDenda ?? 0),
+
+            // Mengambil kelas yang sudah terhubung ke lab ini
+            kelasIds: kelas.data
+              .filter((k) => k.laboratoriumId === lab.id)
+              .map((k) => k.id),
           }
         : { ...FORM_KOSONG },
     );
@@ -219,7 +237,7 @@ function Isi() {
           style={styles.addBtn}
         />
       </View>
-      
+
       <PrimaryButton
         label="Bulk Insert / Impor CSV"
         variant="primary"
@@ -343,7 +361,9 @@ function Isi() {
         }}
         onSubmit={() => void simpan()}
       >
-        <ThemedText type="smallBold">Informasi Laboratorium</ThemedText>
+        <ThemedText type="smallBold">
+          Informasi Laboratorium
+        </ThemedText>
 
         <InputField
           label="Nama"
@@ -373,7 +393,9 @@ function Isi() {
           onChangeText={set('lokasi')}
         />
 
-        <ThemedText type="smallBold">Informasi Mata Kuliah</ThemedText>
+        <ThemedText type="smallBold">
+          Informasi Mata Kuliah
+        </ThemedText>
 
         <InputField
           label="Kode mata kuliah"
@@ -389,7 +411,74 @@ function Isi() {
           onChangeText={set('mataKuliahNama')}
         />
 
-        <ThemedText type="smallBold">Lokasi dan Presensi</ThemedText>
+        {/* Pilihan kelas untuk laboratorium */}
+        <ThemedText type="smallBold">
+          Kelas yang Menggunakan Laboratorium
+        </ThemedText>
+
+        <ThemedText
+          themeColor="textSecondary"
+          style={styles.small}
+        >
+          Pilih satu atau beberapa kelas. Satu laboratorium
+          dapat digunakan oleh beberapa kelas.
+        </ThemedText>
+
+        {kelas.loading ? (
+          <LoadingRow />
+        ) : kelas.error ? (
+          <Notice
+            data={{
+              tipe: 'err',
+              teks: kelas.error,
+            }}
+          />
+        ) : kelas.data.length === 0 ? (
+          <ThemedText
+            themeColor="textSecondary"
+            style={styles.small}
+          >
+            Belum ada kelas. Buat kelas terlebih dahulu.
+          </ThemedText>
+        ) : (
+          <View style={styles.kelasList}>
+            {kelas.data.map((item) => {
+              const aktif =
+                form?.kelasIds.includes(item.id) ?? false;
+
+              return (
+                <PrimaryButton
+                  key={item.id}
+                  label={`${aktif ? '✓ ' : ''}${item.nama}${
+                    item.laboratoriumId &&
+                    item.laboratoriumId !== form?.id
+                      ? ' (terhubung ke lab lain)'
+                      : ''
+                  }`}
+                  variant={aktif ? 'primary' : 'outline'}
+                  onPress={() => {
+                    setForm((f) =>
+                      f
+                        ? {
+                            ...f,
+                            kelasIds: aktif
+                              ? f.kelasIds.filter(
+                                  (id) => id !== item.id,
+                                )
+                              : [...f.kelasIds, item.id],
+                          }
+                        : f,
+                    );
+                  }}
+                />
+              );
+            })}
+          </View>
+        )}
+
+        <ThemedText type="smallBold">
+          Lokasi dan Presensi
+        </ThemedText>
 
         <PrimaryButton
           label="Gunakan lokasi saya"
@@ -540,7 +629,9 @@ function AmbilLokasiLab({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
+  flex: {
+    flex: 1,
+  },
   content: {
     flex: 1,
     paddingHorizontal: Spacing.four,
@@ -584,5 +675,8 @@ const styles = StyleSheet.create({
   smallBtn: {
     flex: 1,
     paddingVertical: 9,
+  },
+  kelasList: {
+    gap: 8,
   },
 });
