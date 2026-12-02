@@ -20,11 +20,8 @@ service cloud.firestore {
 
     function kelasDok(kelasId) {
       return get(/databases/$(database)/documents/kelas/$(kelasId)).data;
-
-    function isPeserta(kelasId) {
-      return signedIn()
-        && request.auth.uid in get(/databases/$(database)/documents/kelas/$(kelasId)).data.pesertaUids;
     }
+
     function sesiDok(sesiId) {
       return get(/databases/$(database)/documents/sesi/$(sesiId)).data;
     }
@@ -103,9 +100,11 @@ service cloud.firestore {
         && tokenPushWaktuValid(request.resource.data);
 
       // Penugasan peran hanya oleh Aslab (atau Admin SDK yang melewati Rules).
+      // Aslab boleh memperbarui data akademik pengguna saat impor CSV.
       allow update: if isAslab()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
-        && request.resource.data.role in ['praktikan', 'aslab', 'asprak'];
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['nama', 'nim', 'nip', 'mataKuliahKode', 'updatedAt'])
+        && request.resource.data.role == resource.data.role;
 
       allow delete: if false;
     }
@@ -141,8 +140,10 @@ service cloud.firestore {
     // ===== kelas & peserta (distribusi hanya Aslab) =====
     match /kelas/{kelasId} {
       allow read: if isAslab()
-        || isAsprakKelas(kelasId)
-        || (signedIn() && request.auth.uid in resource.data.get('pesertaUids', []));
+        || (isAsprak()
+            && request.auth.uid in resource.data.get('asprakUids', []))
+        || (signedIn()
+            && request.auth.uid in resource.data.get('pesertaUids', []));
       allow write: if isAslab();
 
       match /peserta/{uid} {

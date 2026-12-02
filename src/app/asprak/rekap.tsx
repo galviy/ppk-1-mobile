@@ -47,7 +47,7 @@ function Isi() {
   const kelasSesi = asprak.kelas.find((k) => k.id === sesi?.kelasId);
   const presensi = usePresensiSesi(sesi?.id ?? null);
   const peserta = usePeserta(sesi?.kelasId ?? null);
-  const izin = useIzinSesi(sesi?.id ?? null);
+  const izin = useIzinSesi(sesi?.id ?? null, sesi?.kelasId ?? null);
   const tagihan = useTagihanSesi(sesi?.id ?? null, sesi?.kelasId ?? null);
 
   const { baris, hitung } = useMemo(() => {

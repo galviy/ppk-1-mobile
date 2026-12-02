@@ -113,7 +113,10 @@ export function useIzinAsprak(kelasIds: string[] | null) {
 }
 
 /** Izin pada satu sesi (rekap Asprak). */
-export function useIzinSesi(sesiId: string | null) {
-  const sub = useMemo(() => (sesiId ? subscribeIzinSesi(sesiId) : null), [sesiId]);
+export function useIzinSesi(sesiId: string | null, kelasId: string | null) {
+  const sub = useMemo(
+    () => (sesiId && kelasId ? subscribeIzinSesi(sesiId, kelasId) : null),
+    [sesiId, kelasId],
+  );
   return useLiveIzin(sub, KOSONG_IZIN);
 }
