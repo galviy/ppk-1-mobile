@@ -119,11 +119,17 @@ function emailValid(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-function validasiBaris(
+/**
+ * Validasi satu baris. Dipakai parser CSV dan editor pratinjau (saat Aslab
+ * mengubah/mengisi data), sehingga aturannya selalu sama.
+ */
+export function validasiBarisBulk(
   jenis: JenisBulk,
-  data: Record<string, string>,
+  mentah: Record<string, string>,
 ): string[] {
   const errors: string[] = [];
+  const data: Record<string, string> = {};
+  for (const nama of TEMPLATE_BULK[jenis].kolom) data[nama] = (mentah[nama] ?? '').trim();
 
   if (jenis === 'laboratorium') {
     if (data.nama.length < 2) {
@@ -181,10 +187,6 @@ function validasiBaris(
     if (!/^[A-Za-z0-9]{5,20}$/.test(data.nim)) {
       errors.push('NIM harus 5–20 huruf atau angka.');
     }
-
-    if (!data.kelasId) {
-      errors.push('ID kelas wajib diisi.');
-    }
   }
 
   if (jenis === 'asprak') {
@@ -196,8 +198,8 @@ function validasiBaris(
       errors.push('Nama asprak minimal 2 karakter.');
     }
 
-    if (!data.mataKuliahKode) {
-      errors.push('Kode mata kuliah wajib diisi.');
+    if (data.nip && !/^[A-Za-z0-9-]{3,30}$/.test(data.nip)) {
+      errors.push('NIP/ID asprak 3–30 huruf, angka, atau tanda hubung.');
     }
   }
 
@@ -249,16 +251,10 @@ export function parseBulkCsv(
     );
   }
 
-  const headerWajib =
-    jenis === 'laboratorium'
-      ? ['nama', 'kode', 'latitude', 'longitude', 'radiusMeter']
-      : jenis === 'praktikan'
-        ? ['email', 'nama', 'nim', 'kelasId']
-        : ['email', 'nama', 'mataKuliahKode'];
-
-  const headerKurang = headerWajib.filter((nama) => !headerUnik.has(nama));
+  const headerKurang = template.kolomWajib.filter((nama) => !headerUnik.has(nama));
   const headerTidakDikenal = header.filter(
-    (nama) => !template.kolom.includes(nama),
+    (nama) =>
+      !template.kolom.includes(nama) && !(template.kolomLama ?? []).includes(nama),
   );
 
   if (headerKurang.length > 0) {
@@ -289,14 +285,15 @@ export function parseBulkCsv(
     const data: Record<string, string> = {};
 
     for (const nama of template.kolom) {
-    data[nama] = '';
+      data[nama] = '';
     }
 
     header.forEach((nama, index) => {
-    data[nama] = (baris.kolom[index] ?? '').trim();
+      // Kolom versi lama (mis. kelasId) diterima tetapi tidak dipakai.
+      if (template.kolom.includes(nama)) data[nama] = (baris.kolom[index] ?? '').trim();
     });
 
-    errors.push(...validasiBaris(jenis, data));
+    errors.push(...validasiBarisBulk(jenis, data));
 
     barisHasil.push({
       nomorBaris: baris.nomor,

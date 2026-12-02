@@ -2,8 +2,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { parseBulkCsv } = await import('../../src/lib/bulk-parser.ts');
-const { buatTemplateCsv } = await import('../../src/lib/bulk-templates.ts');
+const { parseBulkCsv, validasiBarisBulk } = await import('../../src/lib/bulk-parser.ts');
+const { buatTemplateCsv, buatBarisKosong, TEMPLATE_BULK } = await import(
+  '../../src/lib/bulk-templates.ts'
+);
 
 describe('Bulk CSV Parser', () => {
   it('membaca template laboratorium yang valid', () => {
@@ -97,5 +99,65 @@ describe('Bulk CSV Parser', () => {
 
     assert.equal(hasil.berhasil, false);
     assert.ok(hasil.errors.length > 0);
+  });
+
+  it('template praktikan & asprak tidak lagi memuat kolom kelasId/mataKuliahKode', () => {
+    assert.deepEqual(TEMPLATE_BULK.praktikan.kolom, ['email', 'nama', 'nim']);
+    assert.deepEqual(TEMPLATE_BULK.asprak.kolom, ['email', 'nama', 'nip']);
+    assert.equal(parseBulkCsv(buatTemplateCsv('praktikan'), 'praktikan').berhasil, true);
+    assert.equal(parseBulkCsv(buatTemplateCsv('asprak'), 'asprak').berhasil, true);
+  });
+
+  it('CSV versi lama dengan kolom kelasId/mataKuliahKode tetap diterima', () => {
+    const praktikan = parseBulkCsv(
+      ['email,nama,nim,kelasId', 'a@b.co,Nama Praktikan,12345,kelas1'].join('\n'),
+      'praktikan',
+    );
+    assert.equal(praktikan.berhasil, true);
+    assert.equal(praktikan.baris[0].data.kelasId, undefined);
+
+    const asprak = parseBulkCsv(
+      ['email,nama,nip,mataKuliahKode', 'a@b.co,Nama Asprak,AS001,SO-01'].join('\n'),
+      'asprak',
+    );
+    assert.equal(asprak.berhasil, true);
+  });
+
+  it('baris tidak valid tetap dikembalikan agar bisa diperbaiki di pratinjau', () => {
+    const csv = [
+      'email,nama,nim',
+      'a@b.co,Nama Satu,12345',
+      'salah,N,1',
+    ].join('\n');
+
+    const hasil = parseBulkCsv(csv, 'praktikan');
+
+    assert.equal(hasil.berhasil, false);
+    assert.equal(hasil.baris.length, 2);
+    assert.equal(hasil.totalValid, 1);
+    assert.equal(hasil.baris[1].valid, false);
+  });
+
+  it('validasiBarisBulk dipakai ulang oleh editor: mengisi data kosong membuat baris valid', () => {
+    const baris = buatBarisKosong('laboratorium');
+    assert.ok(validasiBarisBulk('laboratorium', baris).length > 0);
+
+    Object.assign(baris, {
+      nama: 'Lab Jaringan 1',
+      kode: 'JK-1',
+      latitude: '-7.05',
+      longitude: '110.44',
+      radiusMeter: '100',
+    });
+    assert.deepEqual(validasiBarisBulk('laboratorium', baris), []);
+  });
+
+  it('validasiBarisBulk menolak NIP asprak yang tidak valid', () => {
+    const errors = validasiBarisBulk('asprak', {
+      email: 'a@b.co',
+      nama: 'Nama Asprak',
+      nip: '!!',
+    });
+    assert.ok(errors.some((e) => e.includes('NIP')));
   });
 });

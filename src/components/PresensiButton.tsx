@@ -23,6 +23,7 @@ export default function PresensiButton({ sesi }: { sesi: Sesi }) {
     keterangan = 'Sesi sudah ditutup.';
   }
 
+  const bolehBuka = !!user && (sesi.status === 'dibuka' || sudahPresensi);
   const bukaHalamanPresensi = () => {
     router.push({
       pathname: '/presensi/[sesiId]',
@@ -34,7 +35,7 @@ export default function PresensiButton({ sesi }: { sesi: Sesi }) {
     <View style={styles.wrap}>
       <Pressable
         onPress={bukaHalamanPresensi}
-        disabled={!user}
+        disabled={!bolehBuka}
         accessibilityRole="button"
         style={({ pressed }) => [
           styles.btn,
@@ -43,7 +44,7 @@ export default function PresensiButton({ sesi }: { sesi: Sesi }) {
         ]}
       >
         <Text style={styles.btnText}>
-          {sudahPresensi ? '✓ Sudah presensi — Lihat' : 'Buka Halaman Presensi'}
+          {sudahPresensi ? 'Sudah presensi - Lihat' : 'Buka Halaman Presensi'}
         </Text>
       </Pressable>
       {keterangan ? <Text style={styles.ket}>{keterangan}</Text> : null}

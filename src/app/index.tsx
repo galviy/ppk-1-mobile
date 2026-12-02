@@ -1,11 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
   View,
 } from 'react-native';
-import { Href, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '../components/themed-text';
@@ -15,22 +13,12 @@ import { PrimaryButton } from '../components/ui/primary-button';
 import { Radius, Spacing, Typography } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../hooks/use-theme';
-import { getHomeRouteForRole } from '../lib/role-routing';
+import React from 'react';
+import { router } from 'expo-router';
 
 export default function IndexScreen() {
-  const { user, isLoading } = useAuth();
+  const { isLoading } = useAuth();
   const theme = useTheme();
-
-  // Mempertahankan sesi login dan mengarahkan otomatis sesuai 3 peran (FR-01.8, FR-01.9, FR-S4-01.4)
-  useEffect(() => {
-    if (!isLoading) {
-      if (user) {
-        router.replace(getHomeRouteForRole(user.role) as Href);
-      } else {
-        router.replace('/(auth)/login');
-      }
-    }
-  }, [user, isLoading]);
 
   if (isLoading) {
     return (
@@ -58,7 +46,7 @@ export default function IndexScreen() {
             <ThemedText
               type="smallBold"
               style={[styles.badgeTopText, { color: theme.primaryText }]}>
-              Aplikasi Praktikum PPK
+              Aplikasi Presensi Praktikum
             </ThemedText>
           </View>
           <ThemedText type="subtitle" style={styles.title}>
@@ -88,7 +76,7 @@ export default function IndexScreen() {
               </View>
               <View style={styles.cardTextWrapper}>
                 <ThemedText type="smallBold" style={styles.roleTitle}>
-                  Autentikasi Akun PPK
+                  Autentikasi Akun
                 </ThemedText>
                 <ThemedText themeColor="textSecondary" style={styles.roleDesc}>
                   Masuk dengan akun Aslab, Asprak, atau Praktikan terdaftar.
@@ -105,7 +93,7 @@ export default function IndexScreen() {
 
         <View style={styles.footer}>
           <ThemedText type="small" themeColor="textSecondary" style={styles.footerText}>
-            Aplikasi Praktikum PPK • RBAC 3 Peran
+            Aplikasi Presensi Praktikum • RBAC 3 Peran
           </ThemedText>
         </View>
       </SafeAreaView>
