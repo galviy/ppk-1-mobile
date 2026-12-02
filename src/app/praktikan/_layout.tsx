@@ -74,6 +74,20 @@ export default function PraktikanTabsLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="pembayaran"
+        options={{
+          title: 'Pembayaran',
+          tabBarLabel: 'Pembayaran',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? 'wallet' : 'wallet-outline'}
+              size={size}
+              color={color}
+            />
+          ),
+        }}
+      />
     </Tabs>
   );
 }

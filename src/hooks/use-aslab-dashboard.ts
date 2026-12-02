@@ -2,7 +2,8 @@
 
 import type { Kelas, Sesi, TagihanDenda } from '@/data/models';
 import type { Laboratorium } from '@/data/lab-types';
-import { hitungRingkasanAslab } from '@/lib/aslab-dashboard';
+import { useAuth } from '@/context/AuthContext';
+import { batasiKeLabAslab, hitungRingkasanAslab } from '@/lib/aslab-dashboard';
 import { subscribeLabList } from '@/services/laboratorium';
 import {
   subscribeKelasAsisten,
@@ -16,6 +17,7 @@ const KOSONG_SESI: Sesi[] = [];
 const KOSONG_TAGIHAN: TagihanDenda[] = [];
 
 export function useAslabDashboard() {
+  const { user } = useAuth();
   const [labs, setLabs] = useState(KOSONG_LAB);
   const [kelas, setKelas] = useState(KOSONG_KELAS);
   const [sesi, setSesi] = useState(KOSONG_SESI);
@@ -83,16 +85,19 @@ export function useAslabDashboard() {
     };
   }, []);
 
+  const lingkup = useMemo(
+    () => batasiKeLabAslab({ labs, kelas, sesi, tagihan }, user?.uid ?? null),
+    [labs, kelas, sesi, tagihan, user?.uid],
+  );
+
   const ringkasan = useMemo(
-    () => hitungRingkasanAslab(labs, kelas, sesi, tagihan),
-    [labs, kelas, sesi, tagihan],
+    () =>
+      hitungRingkasanAslab(lingkup.labs, lingkup.kelas, lingkup.sesi, lingkup.tagihan),
+    [lingkup],
   );
 
   return {
-    labs,
-    kelas,
-    sesi,
-    tagihan,
+    ...lingkup,
     ringkasan,
     loading,
     error,

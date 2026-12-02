@@ -17,7 +17,7 @@ import {
   type DocumentSnapshot,
 } from 'firebase/firestore';
 
-import { db } from '@/config/firebase';
+import { auth, db } from '@/config/firebase';
 import type { InputLab, Laboratorium } from '@/data/lab-types';
 import { cekLab } from '@/lib/validasi-lab';
 import { AppError } from '@/lib/validasi';
@@ -152,6 +152,7 @@ export async function tambahLab(i: InputLab, kelasIds: string[] = []) {
 
   batch.set(labRef, {
     ...bersihkan(i),
+    ...(auth.currentUser?.uid ? { aslabUid: auth.currentUser.uid } : {}),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -242,6 +243,7 @@ export async function tambahBanyakLab(daftar: InputLab[]): Promise<number> {
       const referensi = doc(collection(db, 'laboratorium'));
       batch.set(referensi, {
         ...bersihkan(input),
+        ...(auth.currentUser?.uid ? { aslabUid: auth.currentUser.uid } : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolvePaymentUpdate } from '../src/lib/payment-state';
+import { mapMidtransStatus } from '../src/lib/status';
 
 test('tagihan unpaid + pembayaran success -> lunas dan kirim notifikasi berhasil', () => {
   const hasil = resolvePaymentUpdate(
@@ -60,4 +61,24 @@ test('pending tidak mengirim notifikasi', () => {
   assert.deepEqual(hasil.next, { transaksiStatus: 'pending', tagihanStatus: 'pending' });
   assert.equal(hasil.changed, true);
   assert.equal(hasil.notify, null);
+});
+
+test('Midtrans settlement dianggap berhasil', () => {
+  assert.equal(mapMidtransStatus('settlement'), 'success');
+});
+
+test('Midtrans capture accept dianggap berhasil', () => {
+  assert.equal(mapMidtransStatus('capture', 'accept'), 'success');
+});
+
+test('Midtrans capture challenge tetap pending', () => {
+  assert.equal(mapMidtransStatus('capture', 'challenge'), 'pending');
+});
+
+test('Midtrans capture deny dianggap gagal', () => {
+  assert.equal(mapMidtransStatus('capture', 'deny'), 'failed');
+});
+
+test('Status Midtrans tidak dikenal tidak dianggap berhasil', () => {
+  assert.equal(mapMidtransStatus('status_lain'), 'pending');
 });
